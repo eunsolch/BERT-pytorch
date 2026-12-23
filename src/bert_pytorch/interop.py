@@ -65,12 +65,16 @@ def _normalise(state: dict) -> dict:
     """Undo differences between Hugging Face versions. Each one is checked, not assumed."""
     renamed = {}
     for key, value in state.items():
-        if key.endswith("position_ids"):
-            continue  # a constant 0, 1, 2, ... that old versions saved
+        if key.endswith("position_ids"):  # a constant 0, 1, 2, ... that old versions saved
+            if not torch.equal(value.flatten().long(), torch.arange(value.numel())):
+                raise ValueError(f"{key} is not 0, 1, 2, ..., which this model assumes")
+            continue
         if key.endswith("LayerNorm.gamma"):
             key = key.removesuffix("gamma") + "weight"
         elif key.endswith("LayerNorm.beta"):
             key = key.removesuffix("beta") + "bias"
+        if key in renamed:
+            raise ValueError(f"{key} is there twice, under its old and its new name")
         renamed[key] = value
     for copy, original in (
         ("cls.predictions.decoder.weight", "bert.embeddings.word_embeddings.weight"),

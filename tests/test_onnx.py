@@ -13,7 +13,7 @@ from bert_pytorch.model import BertForSequenceClassification  # noqa: E402
 from bert_pytorch.quantize import inspect_model, profile_operators, quantize  # noqa: E402
 from bert_pytorch.runtime import OnnxClassifier, TorchClassifier  # noqa: E402
 from tests.inputs import make_batch, pad_right  # noqa: E402
-from tests.tolerances import ONNX_LOGITS  # noqa: E402
+from tests.tolerances import ONNX_TINY_LOGITS  # noqa: E402
 
 LAYERS = BertConfig.tiny().num_hidden_layers
 
@@ -42,7 +42,22 @@ def test_onnx_gives_the_same_logits_as_pytorch(files, shape):
     model, folder = files
     batch = numpy_batch(*shape)
     difference = np.abs(OnnxClassifier(folder / "fp32.onnx", threads=1)(*batch) - TorchClassifier(model, threads=1)(*batch))
-    assert difference.max() <= ONNX_LOGITS
+    assert difference.max() <= ONNX_TINY_LOGITS
+
+
+@pytest.mark.parametrize("operator,attribute,value", [("Gelu", "approximate", "tanh"), ("LayerNormalization", "epsilon", 1e-5)])
+def test_the_comparison_notices_a_wrong_export(files, tmp_path, operator, attribute, value):
+    model, folder = files
+    graph = onnx.load(str(folder / "fp32.onnx"))
+    for node in graph.graph.node:
+        if node.op_type == operator:
+            kept = [a for a in node.attribute if a.name != attribute]
+            del node.attribute[:]
+            node.attribute.extend([*kept, onnx.helper.make_attribute(attribute, value)])
+    onnx.save(graph, str(tmp_path / "wrong.onnx"))
+    batch = numpy_batch(5, 20, 33)
+    difference = np.abs(OnnxClassifier(tmp_path / "wrong.onnx", threads=1)(*batch) - TorchClassifier(model, threads=1)(*batch))
+    assert difference.max() > ONNX_TINY_LOGITS
 
 
 def test_every_input_reaches_the_exported_graph(files):
@@ -83,6 +98,8 @@ def test_embeddings_are_quantized_only_when_asked(files):
     full, linear, fp32 = (inspect_model(files[1] / f"{n}.onnx") for n in ("int8", "linear", "fp32"))
     assert full["weight_bytes"]["float32"] < linear["weight_bytes"]["float32"] < fp32["weight_bytes"]["float32"]
     assert full["quantized_embeddings"] == 3 and linear["quantized_embeddings"] == 0
+    # Signed around zero for linear layers, unsigned with an offset for the lookup tables.
+    assert full["linear_weight_types"] == linear["linear_weight_types"] == ["int8"] and full["embedding_types"] == ["uint8"]
     assert "int8" not in fp32["weight_bytes"] and "MatMulInteger" not in fp32["operators"]
 
 
@@ -96,9 +113,25 @@ def test_int8_runs_as_integer_products_and_stays_close(files):
     assert any("MatMulInteger" in op for op in executed), sorted(executed)
 
 
-def test_a_float_model_cannot_pass_as_int8(files, tmp_path):
-    with pytest.raises(ValueError, match="not an INT8 model"):
-        OnnxClassifier(files[1] / "fp32.onnx", threads=1, expect_int8=True)
+@pytest.mark.parametrize("name,claimed", [("fp32", "int8"), ("int8", "fp32"), ("linear", "int8")])
+def test_a_file_cannot_pass_as_another_variant(files, name, claimed):
+    with pytest.raises(ValueError, match=f"not '{claimed}'"):
+        OnnxClassifier(files[1] / f"{name}.onnx", threads=1, precision=claimed)
+
+
+@pytest.mark.parametrize("left_out", ["MatMul", "Gather"])
+def test_an_incomplete_quantization_leaves_no_file(files, tmp_path, monkeypatch, left_out):
+    import onnxruntime.quantization as ort_quantization
+
+    original = ort_quantization.quantize_dynamic
+
+    def partly(*args, op_types_to_quantize, **options):
+        return original(*args, op_types_to_quantize=[o for o in op_types_to_quantize if o != left_out], **options)
+
+    monkeypatch.setattr(ort_quantization, "quantize_dynamic", partly)
+    with pytest.raises(RuntimeError, match="incomplete"):
+        quantize(files[1] / "fp32.onnx", tmp_path / "int8.onnx")
+    assert list(tmp_path.iterdir()) == []
 
 
 @pytest.mark.parametrize("kind", ["torch", "onnx"])

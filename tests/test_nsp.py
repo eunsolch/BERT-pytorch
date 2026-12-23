@@ -101,6 +101,22 @@ def test_reading_plain_text():
     assert read_documents(text, str.split) == [[["First", "one."], ["Second", "one."]], [["Other", "document."]]]
 
 
+def test_lines_without_tokens_are_dropped():
+    def letters(text):
+        return [w for w in text.split() if w.isalpha()]
+
+    assert read_documents(["Hello there", "***", "", "123", "", "More text"], letters) == [[["Hello", "there"]], [["More", "text"]]]
+    assert documents_from_wikitext([" = A title = ", " One two . 1 2 . "], letters) == [[["One", "two"]]]
+
+
+def test_short_targets_give_shorter_pairs():
+    def mean_length(share):
+        found = [p for seed in range(10) for p in pairs(seed, short_probability=share)]
+        return sum(len(p.first) + len(p.second) for p in found) / len(found)
+
+    assert mean_length(1.0) < 0.75 * mean_length(0.0)
+
+
 def test_splitting_never_shares_a_document():
     docs = corpus(20)
     parts = split_documents(docs, (0.6, 0.2, 0.2), seed=0)
@@ -115,8 +131,10 @@ def test_wikitext_articles_become_documents_of_sentences():
     rows = [
         "", " = Robert <unk> = \n", "", " He was an actor . He lived in London . \n", " = = Career = = \n",
         " In 2002 he had a role . \n", "", " = Another article = \n", " It rained ! Was it cold ? \n",
+        " = M = \n", " A film . \n",
     ]
     assert documents_from_wikitext(rows, str.split) == [
         [["He", "was", "an", "actor", "."], ["He", "lived", "in", "London", "."], ["In", "2002", "he", "had", "a", "role", "."]],
         [["It", "rained", "!"], ["Was", "it", "cold", "?"]],
+        [["A", "film", "."]],
     ]

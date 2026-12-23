@@ -2,7 +2,7 @@
 import pytest
 import torch
 
-from bert_pytorch.data.mlm import IGNORE, mask_tokens, mlm_loss
+from bert_pytorch.data.mlm import IGNORE, mask_tokens
 
 CLS, SEP, PAD, MASK, VOCAB = 1, 2, 0, 3, 1000
 
@@ -79,18 +79,3 @@ def test_masks_on_the_gpu_equal_those_on_the_cpu():
 def test_wrong_probability_is_refused():
     with pytest.raises(ValueError, match="probability"):
         masked(*batch(1), probability=1.5)
-
-
-def test_loss_is_the_mean_over_selected_tokens():
-    logits = torch.randn(2, 5, 7, requires_grad=True)
-    labels = torch.full((2, 5), IGNORE)
-    labels[0, 1], labels[1, 4] = 3, 6
-    expected = -(logits[0, 1].log_softmax(-1)[3] + logits[1, 4].log_softmax(-1)[6]) / 2
-    assert torch.allclose(mlm_loss(logits, labels), expected)
-
-
-def test_loss_without_selected_tokens_is_zero_and_harmless():
-    logits = torch.randn(2, 5, 7, requires_grad=True)
-    loss = mlm_loss(logits, torch.full((2, 5), IGNORE))
-    loss.backward()
-    assert loss.item() == 0.0 and logits.grad.abs().sum() == 0

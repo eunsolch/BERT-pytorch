@@ -7,9 +7,11 @@ from __future__ import annotations
 
 import argparse
 import csv
+import hashlib
 import json
 import re
 import statistics
+from collections import Counter
 from pathlib import Path
 
 from bert_pytorch.evaluate import compare_predictions
@@ -44,9 +46,7 @@ def load(results: Path = RESULTS) -> dict:
     return {
         "latency": [json.loads(line) for line in lines],
         "memory": read("m2/memory.json"),
-        "tokenization": read("m2/tokenization.json"),
-        "padding": read("m2/padding.json"),
-        "reference": read("m2/reference.json"),
+        **{name: read(f"m2/{name}.json")["result"] for name in ("tokenization", "padding", "reference")},
         "environment": read("m2/environment.json"),
         "accuracy": {name: read(f"ag_news/{name}.json") for name in NAMES},
         "predictions": {name: predictions(name) for name in NAMES},
@@ -99,13 +99,16 @@ def accuracy_table(data: dict) -> str:
     rows = []
     for v in NAMES:
         m = data["accuracy"][v]["metrics"]
-        change = "" if v == "pytorch" else data["changes"][v]
+        change = data["changes"].get(v)
+        points = "" if change is None else "0" if change["interval_95_points"] is None else (
+            f"{change['accuracy_change_points']:+.2f} ({change['interval_95_points'][0]:+.2f} to {change['interval_95_points'][1]:+.2f})"
+        )
         rows.append([
             NAMES[v], f"{data['memory']['file_bytes'][v] / 1e6:.1f} MB", f"{m['correct']} of {m['total']}", f"{m['accuracy']:.2%}",
             *(f"{m[k]:.4f}" for k in ("macro_precision", "macro_recall", "macro_f1")),
-            f"{change['changed']} ({change['right_to_wrong']} lost, {change['wrong_to_right']} gained)" if change else "",
+            points, f"{change['changed']} ({change['right_to_wrong']} lost, {change['wrong_to_right']} gained)" if change else "",
         ])
-    return table(["Variant", "File", "Correct", "Accuracy", "Macro precision", "Macro recall", "Macro F1", "Predictions changed against PyTorch"], rows)
+    return table(["Variant", "File", "Correct", "Accuracy", "Macro precision", "Macro recall", "Macro F1", "Change in points (95% interval)", "Predictions changed"], rows)
 
 
 def classes_table(data: dict) -> str:
@@ -152,18 +155,43 @@ def parity_table(data: dict) -> str:
     return table(["Stage", *header, "Limit"], rows)
 
 
+def ratios_table(data: dict) -> str:
+    """The lowest and highest ratio over the six rounds, on which the verdict rests."""
+    pairs = {"INT8 against ONNX FP32": ("onnx-fp32", "onnx-int8"), "INT8 against PyTorch": ("pytorch", "onnx-int8"),
+             "ONNX FP32 against PyTorch": ("pytorch", "onnx-fp32")}
+    found = {name: stats.compare(data["latency"], *pair) for name, pair in pairs.items()}
+    rows = [
+        [str(b), str(n), *(f"{f[b, n]['lowest']:.2f} to {f[b, n]['highest']:.2f}, {f[b, n]['verdict']}" for f in found.values())]
+        for b, n in sorted(next(iter(found.values())))
+    ]
+    return table(["Batch", "Tokens", *found], rows)
+
+
+def rejected_table(data: dict) -> str:
+    rows = []
+    for v in MAIN:
+        mine = [r for r in data["latency"] if r["variant"] == v]
+        reasons = Counter(p for r in mine if not r["accepted"] for p in r["problems"])
+        rows.append([NAMES[v], str(sum(r["accepted"] for r in mine)), str(sum(not r["accepted"] for r in mine)),
+                     "; ".join(f"{reason} ({n})" for reason, n in reasons.most_common()) or "none"])
+    return table(["Variant", "Measurements used", "Rejected", "Reasons"], rows)
+
+
 TABLES = {
     "overview": overview_table, "latency": latency_table, "accuracy": accuracy_table, "classes": classes_table,
     "memory": memory_table, "padding": padding_table, "parity": parity_table,
+    "ratios": ratios_table, "rejected": rejected_table,
 }
 
 
 def fill_tables(text: str, data: dict) -> str:
     """Replace what stands between ``<!-- name -->`` and ``<!-- end -->``."""
     def replace(match):
+        if match[1] not in TABLES:
+            raise ValueError(f"unknown table {match[1]!r}")
         return f"<!-- {match[1]} -->\n{TABLES[match[1]](data)}\n<!-- end -->"
 
-    return re.sub(r"<!-- (\w+) -->\n.*?\n<!-- end -->", replace, text, flags=re.S)
+    return re.sub(r"<!-- (?!end -->)(\w+) -->\n.*?<!-- end -->", replace, text, flags=re.S)
 
 
 # --- Figures --------------------------------------------------------------------------------
@@ -266,8 +294,8 @@ def draw(data: dict, out: Path) -> list[Path]:
         ax.annotate(f"{100 * p:.2f}%", (100 * p, i - 0.13), xytext=(0, 6), textcoords="offset points", ha="center", fontsize=8.5, color=INK)
     ax.set_yticks(range(3), [NAMES[v] for v in MAIN])
     ax.set_ylim(2.55, -0.6)
-    ax.set_title("Accuracy (●, 95% interval) and macro F1 (◇), %", fontsize=9.5, color=INK, loc="left")
-    _save(fig, "What INT8 saves and what it costs", note + " Accuracy on 7,600 texts.", out / "size_memory_accuracy.png")
+    ax.set_title("Accuracy and macro F1, %", fontsize=9.5, color=INK, loc="left")
+    _save(fig, "What INT8 saves and what it costs", note + " ● accuracy on 7,600 texts with 95% interval, ◇ macro F1.", out / "size_memory_accuracy.png")
     written.append(out / "size_memory_accuracy.png")
 
     fig, axes = new(2, 8.8, 4.1)
@@ -308,6 +336,12 @@ def write_csv(data: dict, path: Path) -> None:
             writer.writerow(row)
 
 
+def source_hashes(results: Path = RESULTS) -> dict[str, str]:
+    """The raw files that the figures are drawn from. Stored next to them, so that a test can tell if they are old."""
+    files = ["m2/latency.jsonl", "m2/memory.json", "m2/environment.json", *(f"ag_news/{name}.json" for name in NAMES)]
+    return {f: hashlib.sha256((results / f).read_bytes()).hexdigest() for f in files}
+
+
 def write_changes(labels: list[int], results: Path = RESULTS) -> None:
     """Paired comparison of the predictions. Needs the labels, which are not stored here."""
     found = {}
@@ -332,7 +366,10 @@ def main(argv=None) -> None:
         page.write_text(expected, encoding="utf-8")
     if not args.check:
         write_csv(data, RESULTS / "m2/latency.csv")
-        for path in draw(data, RESULTS / "m2"):
+        drawn = draw(data, RESULTS / "m2")
+        record = {"figures": [p.name for p in drawn], "drawn_from": source_hashes()}
+        (RESULTS / "m2/figures.json").write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
+        for path in drawn:
             print(f"wrote {path.relative_to(ROOT)}")
 
 

@@ -10,7 +10,7 @@ One classifier, one set of weights, three ways to run it on the CPU:
 |---|---|
 | PyTorch FP32 | The model in `src/bert_pytorch/model.py`, evaluation and inference mode |
 | ONNX Runtime FP32 | The same model, exported to ONNX |
-| ONNX Runtime INT8 | That file after dynamic quantization: linear layers and embeddings, signed 8-bit weights, one scale per matrix |
+| ONNX Runtime INT8 | That file after dynamic quantization, with one scale per matrix. Linear layers: signed 8-bit weights around zero. Embeddings: unsigned 8-bit with an offset, turned back into float32 after the lookup |
 
 The INT8 settings were chosen before any accuracy was measured and are not tuned. There is no clean data to tune them on: the public checkpoint was trained on the whole training part of AG News, and tuning on the test part would make the result look better than it is. A second INT8 file with float embeddings is reported for size and accuracy only.
 
@@ -32,13 +32,13 @@ The INT8 settings were chosen before any accuracy was measured and are not tuned
 - **Timed:** from token ids in memory to logits as a NumPy array, including input checks. Loading and tokenization are not included; tokenization is measured on its own.
 - **Order:** six rounds. Each round runs the three variants in a different one of their six possible orders. Every variant starts as a fresh process in every round, runs each cell 5 times without timing and then 10 times with timing. That gives 60 samples per cell. The order of the cells changes per round and is the same for all variants in a round.
 - **Threads:** 4 for every variant, set explicitly. Apple's library may ignore this setting.
-- **Conditions:** mains power, low-power mode off, at least 20 seconds of rest and a normal thermal state before each block. This Mac has no fan.
-- **Pauses:** after each cell, a block rests as long as the cell took, at most 20 seconds.
-- **Rejected blocks:** a block is repeated only if the Mac was not on mains power, if low-power mode was on, if the thermal state reached "serious" (level 2), or if the process spent less than 90% of its CPU time on performance cores. The measured speed plays no part. The number of rejected blocks is published.
+- **Conditions:** mains power and low-power mode off. Before each block, at least 20 seconds of rest and thermal state "nominal" (level 0); otherwise the run stops. This Mac has no fan.
+- **Pauses:** after each cell, a block rests as long as the cell took, at most 20 seconds. After a rejected cell it rests 20 seconds.
+- **Rejected measurements:** right after a cell is timed, and before the pause, the conditions are read. The cell is repeated only if the Mac was not on mains power, if low-power mode was on, if the thermal state was "serious" or worse (level 2), or if less than 90% of the CPU time of the timed runs was spent on performance cores. The measured speed plays no part. After four failed attempts the run stops and that block is measured again as a whole. Rejected samples stay in the raw file, and their number is published.
 - **Reported:** median, 95th percentile and interquartile range of the 60 samples, sequences and tokens per second, and the ratio of medians in each round.
 - **"Faster" is only written** if the ratio is above 1 in all six rounds.
 
-**Change after a trial.** One trial round was run on battery with other programs open, and its numbers were discarded. It showed that the long ONNX Runtime FP32 block heated the Mac to the thermal state "serious". The pauses between cells were added for that reason, for all variants alike. No limit was changed.
+**Changes before the final run.** One trial round was run on battery with other programs open, and its numbers were discarded. It showed that the long ONNX Runtime FP32 block heated the Mac to the thermal state "serious", so the pauses were added. A code review then showed that the conditions were read too late and for a whole block, which hides a disturbed short cell. They are now judged for every cell. The limits themselves were not changed. The review also corrected the description of the INT8 embeddings above; the file did not change.
 
 ## Memory
 

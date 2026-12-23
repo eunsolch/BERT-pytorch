@@ -112,6 +112,71 @@ def test_macos_counters():
     assert share is not None and 0 <= share <= 1
 
 
+class Machine:
+    """A pretend computer: a clock, a thermal state and a share of performance cores."""
+
+    def __init__(self, monkeypatch, thermal=(), shares=()):
+        from benchmarks import worker
+
+        self.now, self.slept, self.thermal, self.shares = 0, [], list(thermal), list(shares)
+        monkeypatch.setattr(worker.time, "perf_counter_ns", lambda: self.now)
+        monkeypatch.setattr(worker.time, "sleep", self.slept.append)
+        monkeypatch.setattr(worker, "cpu_times", lambda: (0, 0))
+        monkeypatch.setattr(worker, "read_conditions", self.read)
+        self.run = worker.latency
+
+    def read(self, since=None):
+        return GOOD._replace(
+            thermal=self.thermal.pop(0) if self.thermal else 0, performance_share=self.shares.pop(0) if self.shares else 0.99
+        )
+
+    def classify(self, ids, segments, mask):
+        self.now += ids.shape[0] * 10**9  # one second per row
+
+
+def test_a_cell_is_followed_by_a_pause_as_long_as_it_took(monkeypatch):
+    """Otherwise the slowest variant heats a Mac without a fan the most, and is slowed down by it."""
+    m = Machine(monkeypatch)
+    inputs = {"1x4": np.zeros((1, 4), int), "8x4": np.zeros((8, 4), int)}
+    rows = m.run(m.classify, inputs, ["1x4", "8x4"], warmup=2, samples=3)
+    assert [r["samples_ms"] for r in rows] == [[1000.0] * 3, [8000.0] * 3] and all(r["accepted"] for r in rows)
+    assert m.slept == [5.0, 20.0]
+
+
+@pytest.mark.parametrize("bad", [dict(thermal=[2]), dict(shares=[0.6])])
+def test_a_disturbed_cell_is_repeated_and_both_attempts_are_kept(monkeypatch, bad):
+    """Judged right after the timing, before the pause in which the machine recovers."""
+    m = Machine(monkeypatch, **bad)
+    rows = m.run(m.classify, {"1x4": np.zeros((1, 4), int)}, ["1x4"], warmup=1, samples=2)
+    assert [(r["accepted"], r["attempt"]) for r in rows] == [(False, 1), (True, 2)] and rows[0]["problems"]
+
+
+def test_a_cell_that_stays_disturbed_ends_the_block(monkeypatch):
+    m = Machine(monkeypatch, thermal=[3] * 9)
+    rows = m.run(m.classify, {"1x4": np.zeros((1, 4), int), "2x4": np.zeros((2, 4), int)}, ["1x4", "2x4"], warmup=1, samples=2)
+    assert len(rows) == 4 and not any(r["accepted"] for r in rows)
+
+
+def test_an_unfinished_block_is_not_used():
+    rows = [{"batch": 1, "length": 4, "accepted": True, "problems": []}, {"batch": 2, "length": 4, "accepted": False, "problems": ["x"]}]
+    kept = run.close_block(rows, expected=2)
+    assert [r["accepted"] for r in kept] == [False, False] and kept[0]["problems"] == ["block not finished"]
+    good = [{"batch": b, "length": 4, "accepted": True, "problems": []} for b in (1, 2)]
+    assert run.close_block(good, expected=2) == good
+
+
+def test_no_block_starts_on_a_warm_machine(monkeypatch):
+    monkeypatch.setattr(run.time, "sleep", lambda s: None)
+    monkeypatch.setattr(run, "read_conditions", lambda: GOOD._replace(thermal=1))
+    with pytest.raises(SystemExit, match="did not cool down"):
+        run.rest(1)
+    monkeypatch.setattr(run, "read_conditions", lambda: GOOD._replace(mains=False))
+    with pytest.raises(SystemExit, match="mains"):
+        run.rest(1)
+    monkeypatch.setattr(run, "read_conditions", lambda: GOOD)
+    assert run.rest(1) == GOOD
+
+
 def test_batches_cover_every_text_once():
     from benchmarks.extras import STRATEGIES, batches
 
@@ -122,18 +187,13 @@ def test_batches_cover_every_text_once():
     assert max(len(texts[i][0]) for i in batches(texts, "sorted by length")[0]) == 7
 
 
-def test_a_cell_is_followed_by_a_pause_as_long_as_it_took(monkeypatch):
-    """Otherwise the slowest variant heats a Mac without a fan the most, and is slowed down by it."""
-    from benchmarks import worker
+def test_tables_replace_only_their_own_block(monkeypatch):
+    """Empty blocks used to swallow everything up to the end of the next table."""
+    from benchmarks import report
 
-    clock, slept = [0], []
-    monkeypatch.setattr(worker.time, "perf_counter_ns", lambda: clock[0])
-    monkeypatch.setattr(worker.time, "sleep", slept.append)
-
-    def classify(ids, segments, mask):
-        clock[0] += ids.shape[0] * 10**9  # one second per row
-
-    inputs = {"1x4": np.zeros((1, 4), int), "8x4": np.zeros((8, 4), int)}
-    rows = worker.latency(classify, inputs, ["1x4", "8x4"], warmup=2, samples=3)
-    assert [r["samples_ms"] for r in rows] == [[1000.0] * 3, [8000.0] * 3]
-    assert slept == [5.0, worker.LONGEST_PAUSE]
+    monkeypatch.setattr(report, "TABLES", {"one": lambda d: "| 1 |", "two": lambda d: "| 2 |"})
+    page = "a\n<!-- one -->\n<!-- end -->\nkept\n<!-- two -->\n<!-- end -->\nb\n"
+    filled = "a\n<!-- one -->\n| 1 |\n<!-- end -->\nkept\n<!-- two -->\n| 2 |\n<!-- end -->\nb\n"
+    assert report.fill_tables(page, {}) == filled and report.fill_tables(filled, {}) == filled
+    with pytest.raises(ValueError, match="unknown table 'three'"):
+        report.fill_tables("<!-- three -->\n<!-- end -->", {})

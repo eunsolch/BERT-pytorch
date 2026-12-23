@@ -29,16 +29,21 @@ def test_every_text_is_run_alone_and_without_padding():
     assert result["margins"] == [2.0] * 4 and result["tokens"] == {"median": 3.5, "p95": 4.85, "max": 5, "truncated": 0}
 
 
-def test_truncated_texts_are_counted():
-    result = evaluate_texts(Stub(), encode, ["0 7 7 7"], [0], ["a", "b", "c"], max_length=4)
-    assert result["tokens"]["truncated"] == 1
+def test_only_texts_that_lost_tokens_count_as_truncated():
+    result = evaluate_texts(Stub(), encode, ["0 7 7 7", "0 7", "0"], [0, 0, 0], ["a", "b", "c"], max_length=4)
+    assert result["tokens"] == {"median": 4.0, "p95": 4.0, "max": 4, "truncated": 1}  # 6, 4 and 3 tokens
 
 
-def test_changed_predictions_are_counted_in_both_directions():
-    labels = [0, 0, 1, 1, 2, 2]
-    before = [0, 0, 1, 0, 1, 1]
-    after = [0, 1, 1, 1, 1, 0]
-    assert compare_predictions(labels, before, after) == {
-        "changed": 3, "right_to_wrong": 1, "wrong_to_right": 1, "wrong_to_other_wrong": 1, "accuracy_change_points": 0.0,
-        "interval_95_points": pytest.approx([-46.2, 46.2], abs=0.1),
+def test_losses_and_gains_are_told_apart():
+    labels = [0] * 10
+    before = [0, 0, 0, 0, 0, 0, 1, 1, 1, 1]
+    after = [1, 1, 1, 0, 0, 0, 0, 1, 1, 2]
+    result = compare_predictions(labels, before, after)
+    assert result.pop("interval_95_points") == pytest.approx([-57.19, 17.19], abs=0.01)  # -20 +- 196 * sqrt(4 - 0.4) / 10
+    assert result == {
+        "changed": 5, "right_to_wrong": 3, "wrong_to_right": 1, "wrong_to_other_wrong": 1, "accuracy_change_points": -20.0,
     }
+
+
+def test_no_change_is_not_presented_as_certainty():
+    assert compare_predictions([0, 1], [0, 0], [0, 0])["interval_95_points"] is None

@@ -4,7 +4,8 @@ This follows the procedure of Google's ``create_pretraining_data.py``: sentences
 are collected into a chunk, the chunk is cut into A and B at a random sentence, and in half of the
 cases B is replaced by text from another document. A chunk with a single sentence has no true
 continuation, so it always gets a random B. The share of random pairs is therefore above one half,
-and much higher for corpora with one-sentence documents.
+and much higher for corpora with one-sentence documents. Unlike the original, the shorter target
+length is drawn for each chunk and not once per document.
 """
 from __future__ import annotations
 
@@ -30,7 +31,8 @@ def read_documents(lines: Iterable[str], tokenize: Callable[[str], list]) -> lis
     documents, current = [], []
     for line in [*lines, ""]:
         if line.strip():
-            current.append(tokenize(line.strip()))
+            if tokens := tokenize(line.strip()):  # a line of symbols may give none
+                current.append(tokens)
         elif current:
             documents.append(current)
             current = []
@@ -42,12 +44,12 @@ def documents_from_wikitext(rows: Iterable[str], tokenize: Callable[[str], list]
     documents = []
     for row in rows:
         text = row.strip()
-        if re.fullmatch(r"= [^=].*[^=] =", text):
+        if re.fullmatch(r"= [^=](?:.*[^=])? =", text):
             documents.append([])
         elif text and not text.startswith("= =") and documents:
             # WikiText puts spaces around punctuation, so a sentence ends at " . ", " ! " or " ? ".
             sentences = re.split(r"(?<= [.!?]) ", text)
-            documents[-1] += [tokenize(s.strip()) for s in sentences if s.strip()]
+            documents[-1] += [tokens for s in sentences if (tokens := tokenize(s.strip()))]
     return [d for d in documents if d]
 
 

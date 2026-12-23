@@ -19,12 +19,12 @@ from pathlib import Path
 
 import numpy as np
 
-from .conditions import Conditions, environment, problems, read_conditions
+from .conditions import Conditions, environment, read_conditions
 
 ROOT = Path(__file__).resolve().parents[1]
 VARIANTS = ("pytorch", "onnx-fp32", "onnx-int8")
 CELLS = [(batch, length) for batch in (1, 4, 8) for length in (32, 64, 128, 256)]
-ROUNDS, WARMUP, SAMPLES, THREADS, REST_SECONDS, ATTEMPTS = 6, 5, 10, 4, 20, 4
+ROUNDS, WARMUP, SAMPLES, THREADS, REST_SECONDS = 6, 5, 10, 4, 20
 
 
 def order_of(number: int) -> tuple[str, ...]:
@@ -67,10 +67,10 @@ def child_environment(threads: int) -> dict:
     return {**os.environ, **limits, "ORT_DISABLE_TELEMETRY": "1", "TOKENIZERS_PARALLELISM": "false", "PYTHONPATH": str(ROOT)}
 
 
-def start_worker(mode: str, variant: str, inputs: Path, cells: list[str], *, threads: int = THREADS) -> dict:
+def start_worker(mode: str, variant: str, inputs: Path, cells: list[str], *options: str, threads: int = THREADS) -> dict:
     command = [
         sys.executable, "-m", "benchmarks.worker", mode, "--variant", variant, "--inputs", str(inputs),
-        "--threads", str(threads), "--warmup", str(WARMUP), "--samples", str(SAMPLES), "--cells", *cells,
+        "--threads", str(threads), "--warmup", str(WARMUP), "--samples", str(SAMPLES), *options, "--cells", *cells,
     ]
     done = subprocess.run(command, cwd=ROOT, env=child_environment(threads), capture_output=True, text=True)
     if done.returncode:
@@ -78,13 +78,34 @@ def start_worker(mode: str, variant: str, inputs: Path, cells: list[str], *, thr
     return json.loads(done.stdout.splitlines()[-1])
 
 
-def rest(seconds: int) -> None:
-    """Wait at least ``seconds`` and until the Mac reports a normal thermal state."""
+def rest(seconds: int, *, any_conditions: bool = False) -> Conditions:
+    """Wait at least ``seconds`` and until the Mac is cool. Returns the state in which work starts."""
     time.sleep(seconds)
-    for _ in range(60):
-        if read_conditions().thermal in (0, None):
-            return
+    for _ in range(120):
+        state = read_conditions()
+        if any_conditions or state.thermal is None:
+            return state
+        if not state.mains or state.low_power:
+            raise SystemExit("stopped: the Mac has to be on mains power with low-power mode off; start again to continue")
+        if state.thermal == 0:
+            return state
         time.sleep(5)
+    raise SystemExit("stopped: the Mac did not cool down within ten minutes; start again to continue")
+
+
+def close_block(rows: list[dict], *, expected: int) -> list[dict]:
+    """A block counts only if every cell was accepted; otherwise it is measured again as a whole."""
+    if sum(r["accepted"] for r in rows) == expected:
+        return rows
+    return [{**r, "accepted": False, "problems": r["problems"] or ["block not finished"]} for r in rows]
+
+
+def file_hashes() -> dict[str, str]:
+    """SHA-256 of the model files, so that results can be tied to them."""
+    from bert_pytorch import hub
+    from bert_pytorch.models import file_hash
+
+    return {v: hub.AG_NEWS_BERT.files["model.safetensors"] if v == "pytorch" else file_hash(v) for v in VARIANTS}
 
 
 def git_commit() -> str:
@@ -107,7 +128,7 @@ def main(argv=None) -> None:
         "commit": git_commit(), "threads": THREADS, "warmup": WARMUP, "samples_per_round": SAMPLES, "rounds": args.rounds,
         "rest_seconds": REST_SECONDS, "conditions_checked": not args.any_conditions,
     }
-    record = {"environment": environment(), "settings": settings}
+    record = {"environment": environment(), "settings": settings, "model_files_sha256": file_hashes()}
     described = args.out / "environment.json"
     if raw.exists():
         before = json.loads(described.read_text(encoding="utf-8"))
@@ -123,24 +144,19 @@ def main(argv=None) -> None:
             for position, variant in enumerate(order_of(number)):
                 if (number, variant) in finished:
                     continue
-                for attempt in range(1, ATTEMPTS + 1):
-                    rest(REST_SECONDS)
-                    before, load = read_conditions(), round(os.getloadavg()[0], 2)
-                    block = start_worker("latency", variant, inputs, [name_of(*c) for c in cells_of(number)])
-                    after = Conditions(**block["conditions"])
-                    found = problems(after) or problems(after._replace(mains=before.mains, low_power=before.low_power, thermal=before.thermal))
-                    accepted = args.any_conditions or not found
-                    with raw.open("a", encoding="utf-8") as f:
-                        for row in block["rows"]:
-                            f.write(json.dumps({
-                                "variant": variant, "round": number, "position": position, "attempt": attempt,
-                                "accepted": accepted, "problems": found, "conditions": after._asdict(), "load_before": load, **row,
-                            }) + "\n")
-                    print(f"round {number + 1} {variant}: {'accepted' if accepted else 'rejected, ' + ', '.join(found)}", flush=True)
-                    if accepted:
-                        break
-                else:
-                    raise SystemExit(f"{variant} was rejected {ATTEMPTS} times; fix the conditions and start again")
+                before = rest(REST_SECONDS, any_conditions=args.any_conditions)
+                load = round(os.getloadavg()[0], 2)
+                options = ["--any-conditions"] if args.any_conditions else []
+                cells = [name_of(*c) for c in cells_of(number)]
+                block = close_block(start_worker("latency", variant, inputs, cells, *options)["rows"], expected=len(cells))
+                shared = {"variant": variant, "round": number, "position": position, "block": str(time.time_ns())}
+                started = {"conditions_before": before._asdict(), "load_before": load}
+                with raw.open("a", encoding="utf-8") as f:
+                    f.writelines(json.dumps({**shared, **row, **started}) + "\n" for row in block)
+                repeated = sum(not r["accepted"] for r in block)
+                print(f"round {number + 1} {variant}: {len(block)} cells, {repeated} rejected", flush=True)
+                if not block[-1]["accepted"]:
+                    raise SystemExit(f"stopped: {', '.join(block[-1]['problems'])}; fix this and start again to continue")
 
 
 if __name__ == "__main__":

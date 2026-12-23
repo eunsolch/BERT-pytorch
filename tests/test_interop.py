@@ -94,6 +94,20 @@ def test_old_layer_norm_names_are_understood():
     assert torch.equal(target.bert.layers[0].layer_norm2.bias, source.bert.layers[0].layer_norm2.bias)
 
 
+def test_unusual_positions_are_refused():
+    state = hf_state(filled(BertModel)) | {"embeddings.position_ids": torch.arange(63, -1, -1)[None]}
+    with pytest.raises(ValueError, match="position_ids is not"):
+        load_hugging_face_weights(filled(BertModel), state)
+
+
+@pytest.mark.parametrize("old_first", [True, False])
+def test_a_weight_under_two_names_is_refused(old_first):
+    state = hf_state(filled(BertModel))
+    old = {"embeddings.LayerNorm.gamma": torch.zeros(32)}
+    with pytest.raises(ValueError, match="there twice"):
+        load_hugging_face_weights(filled(BertModel), {**old, **state} if old_first else {**state, **old})
+
+
 def test_a_repeated_output_matrix_must_equal_the_embedding():
     source = filled(BertForPreTraining)
     state = hf_state(source)

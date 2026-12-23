@@ -132,7 +132,10 @@ class Pooler(nn.Module):
 
 
 def initialise(module: nn.Module, std: float) -> None:
-    """BERT's start values: small normal weights, zero biases."""
+    """Small normal weights and zero biases, as in Hugging Face's BERT.
+
+    Google's code also redraws weights beyond two standard deviations.
+    """
     if isinstance(module, (nn.Linear, nn.Embedding)):
         nn.init.normal_(module.weight, mean=0.0, std=std)
     if isinstance(module, nn.Linear):

@@ -198,7 +198,10 @@ class Trainer:
 
     def fit(self, *, until_epoch: int | None = None, best_path: str | Path | None = None) -> list[dict]:
         """Run the remaining epochs. The epoch with the lowest validation loss is saved to ``best_path``."""
-        while self.epoch < (until_epoch or self.config.epochs):
+        last = self.config.epochs if until_epoch is None else until_epoch
+        if last > self.config.epochs:
+            raise ValueError(f"until_epoch is {last}, but the schedule was planned for {self.config.epochs} epochs")
+        while self.epoch < last:
             trained = self._train_epoch()
             validated = evaluate(
                 self.model, self.task, self.validation, batch_size=self.config.batch_size, seed=self.config.seed
@@ -244,16 +247,21 @@ class Trainer:
             "epoch": self.epoch,
             "history": self.history,
             "model_config": self.model.config.to_dict(),
-            "training_config": dataclasses.asdict(self.config),
+            "training_config": self._plan(),
         }, path)
 
+    def _plan(self) -> dict:
+        """What must be equal for an exact continuation. The device may change."""
+        settings = {k: v for k, v in dataclasses.asdict(self.config).items() if k != "device"}
+        return {**settings, "training_rows": len(self.train["input_ids"])}
+
     def load(self, path: str | Path) -> None:
-        """Continue from ``path``. The model must have the same settings."""
+        """Continue from ``path``. The model and the training settings must be the same."""
         saved = torch.load(path, map_location="cpu", weights_only=True)
-        mine = self.model.config.to_dict()
-        changed = [f"{k}: {saved['model_config'].get(k)} there, {v} here" for k, v in mine.items() if saved["model_config"].get(k) != v]
-        if changed:
-            raise ValueError(f"the checkpoint belongs to another model ({'; '.join(changed)})")
+        for kind, mine in (("model_config", self.model.config.to_dict()), ("training_config", self._plan())):
+            changed = [f"{k}: {saved[kind].get(k)} there, {v} here" for k, v in mine.items() if saved[kind].get(k) != v]
+            if changed:
+                raise ValueError(f"the checkpoint was made with other settings ({'; '.join(changed)})")
         self.model.load_state_dict(saved["model"])
         self.optimizer.load_state_dict(saved["optimizer"])
         self.scheduler.load_state_dict(saved["scheduler"])

@@ -21,11 +21,11 @@ class Conditions(NamedTuple):
     mains: bool | None
     low_power: bool | None
     thermal: int | None
-    performance_share: float | None  # of this process's CPU time so far
+    performance_share: float | None  # of this process's CPU time in the part that is judged
 
 
 def problems(c: Conditions) -> list[str]:
-    """Why a block has to be repeated. The measured speed is not an argument."""
+    """Why a measurement has to be repeated. The measured speed is not an argument."""
     if None in c:
         return ["conditions could not be read"]
     found = []
@@ -80,19 +80,25 @@ def footprint_mb() -> dict[str, float]:
     return {"now": usage.phys_footprint / 1e6, "peak": usage.lifetime_max_phys_footprint / 1e6}
 
 
-def read_conditions() -> Conditions:
+def cpu_times() -> tuple[int, int]:
+    """CPU time of this process so far: on all cores, and on performance cores."""
+    usage = _usage()
+    return (usage.user_time + usage.system_time, usage.user_ptime + usage.system_ptime) if usage else (0, 0)
+
+
+def read_conditions(since: tuple[int, int] = (0, 0)) -> Conditions:
+    """The state right now, and the share of performance cores since ``since = cpu_times()``."""
     if sys.platform != "darwin":
         return Conditions(None, None, None, None)
     battery, power = _output("pmset", "-g", "batt"), _output("pmset", "-g")
     low = re.search(r"lowpowermode\s+(\d)", power)
     thermal = re.search(r"(\d+)\s*$", _output("notifyutil", "-g", "com.apple.system.thermalpressurelevel"))
-    usage = _usage()
-    spent = usage.user_time + usage.system_time if usage else 0
+    spent, on_performance = (now - then for now, then in zip(cpu_times(), since))
     return Conditions(
         mains="'AC Power'" in battery if battery else None,
         low_power=low.group(1) == "1" if low else None,
         thermal=int(thermal.group(1)) if thermal else None,
-        performance_share=(usage.user_ptime + usage.system_ptime) / spent if spent else None,
+        performance_share=round(on_performance / spent, 4) if spent else None,
     )
 
 

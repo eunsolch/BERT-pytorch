@@ -27,14 +27,14 @@ def toy():
     return toy_pretraining_data(seed=0)
 
 
-def pretraining(toy, seed=0, model=None, **options):
-    torch.manual_seed(seed)
+def pretraining(toy, model=None, **options):
+    torch.manual_seed(0)
     model = model or BertForPreTraining(BertConfig.tiny(vocab_size=toy.vocab_size, **QUIET))
     config = TrainingConfig(**{**dict(epochs=2, batch_size=8, learning_rate=3e-3, device="cpu"), **options})
     return Trainer(model, PreTraining(toy.mask_id, toy.vocab_size), toy.train, toy.validation, config)
 
 
-def separable(rows=64, seed=0):
+def separable(rows, seed=0):
     """Class = which of two tokens appears. Any working classifier learns this."""
     generator = torch.Generator().manual_seed(seed)
     ids = torch.randint(10, 100, (rows, 12), generator=generator)
@@ -53,7 +53,7 @@ def test_smoke_pretraining_learns_the_toy_corpus(toy):
     history = trainer.fit()
     last = history[-1]["train"]
     assert last["mlm_loss"] < 0.7 * history[0]["train"]["mlm_loss"] and last["nsp_loss"] < 0.3
-    # Better than guessing by word frequency, so the model uses the context.
+    # Below the entropy of the word frequencies. That alone does not prove the use of context.
     share = torch.bincount(toy.train["input_ids"][~toy.train["special_tokens_mask"]]).float()
     share = share[share > 0] / share.sum()
     assert last["mlm_loss"] < -(share * share.log()).sum().item()
@@ -65,8 +65,8 @@ def test_smoke_pretraining_learns_the_toy_corpus(toy):
 def test_smoke_classification_learns_a_separable_problem():
     torch.manual_seed(0)
     model = BertForSequenceClassification(BertConfig.tiny(**QUIET))
-    config = TrainingConfig(epochs=12, batch_size=16, learning_rate=3e-3, device="cpu")
-    history = Trainer(model, Classification(), separable(), separable(32, seed=1), config).fit()
+    config = TrainingConfig(epochs=8, batch_size=16, learning_rate=3e-3, device="cpu")
+    history = Trainer(model, Classification(), separable(256), separable(64, seed=1), config).fit()
     assert history[-1]["validation"]["accuracy"] > 0.95
 
 
@@ -122,12 +122,33 @@ def test_linear_schedule():
     assert learning_rate_factor(50, 100, 0.1, "constant") == 1.0
 
 
-def test_gradients_are_clipped(toy, monkeypatch):
-    seen = []
-    original = torch.nn.utils.clip_grad_norm_
-    monkeypatch.setattr(torch.nn.utils, "clip_grad_norm_", lambda p, n: seen.append(n) or original(p, n))
-    pretraining(toy, epochs=1, clip_norm=0.5).fit()
-    assert seen and set(seen) == {0.5}
+def test_the_optimiser_sees_clipped_gradients(toy):
+    trainer, norms = pretraining(toy, epochs=1, clip_norm=0.5), []
+
+    def measure(*_):
+        norms.append(torch.cat([p.grad.flatten() for p in trainer.model.parameters()]).norm().item())
+
+    trainer.optimizer.register_step_pre_hook(measure)
+    trainer.fit()
+    assert norms and max(norms) == pytest.approx(0.5, abs=1e-3)
+
+
+def test_validation_runs_without_dropout(toy):
+    torch.manual_seed(0)
+    model = BertForPreTraining(BertConfig.tiny(vocab_size=toy.vocab_size, hidden_dropout=0.5, attention_dropout=0.5)).train()
+    task = PreTraining(toy.mask_id, toy.vocab_size)
+    first, second = (evaluate(model, task, toy.validation, batch_size=8, seed=0) for _ in range(2))
+    assert first == second and model.training
+
+
+def test_a_run_without_any_selected_token_stays_finite(toy):
+    """PyTorch's mean loss would be NaN here, and the original training had no guard against it."""
+    trainer = pretraining(toy, epochs=1)
+    trainer.task = PreTraining(toy.mask_id, toy.vocab_size, probability=0.0)
+    history = trainer.fit()
+    assert history[0]["train"]["mlm_loss"] == history[0]["validation"]["mlm_loss"] == 0.0
+    assert all(math.isfinite(v) for part in ("train", "validation") for v in history[0][part].values())
+    assert all(torch.isfinite(p).all() for p in trainer.model.parameters())
 
 
 # --- Reproducibility ------------------------------------------------------------------------
@@ -164,6 +185,21 @@ def test_a_checkpoint_of_another_model_is_refused(toy, tmp_path):
     other = pretraining(toy, model=BertForPreTraining(BertConfig.tiny(vocab_size=toy.vocab_size, num_hidden_layers=1)))
     with pytest.raises(ValueError, match="num_hidden_layers"):
         other.load(tmp_path / "last.pt")
+
+
+@pytest.mark.parametrize("change", [dict(learning_rate=1e-5), dict(batch_size=4), dict(seed=7), dict(epochs=5)])
+def test_a_run_cannot_continue_with_other_settings(toy, tmp_path, change):
+    trainer = pretraining(toy)
+    trainer.save(tmp_path / "last.pt")
+    with pytest.raises(ValueError, match=next(iter(change))):
+        pretraining(toy, **change).load(tmp_path / "last.pt")
+
+
+def test_the_number_of_epochs_is_taken_literally(toy):
+    trainer = pretraining(toy, epochs=1)
+    assert trainer.fit(until_epoch=0) == []
+    with pytest.raises(ValueError, match="planned for 1"):
+        trainer.fit(until_epoch=2)
 
 
 def test_the_best_validation_epoch_is_kept(toy, tmp_path):
@@ -216,9 +252,12 @@ def test_training_runs_on_the_apple_gpu(toy):
     assert history[0]["train"]["loss"] == pytest.approx(expected[0]["train"]["loss"], rel=1e-2)
 
 
-def test_bf16_training_on_the_cpu(toy):
-    history = pretraining(toy, precision="bf16", epochs=1).fit()
-    assert math.isfinite(history[0]["train"]["loss"])
+@pytest.mark.parametrize("precision,expected", [("bf16", torch.bfloat16), ("fp32", torch.float32)])
+def test_the_requested_precision_is_used(toy, precision, expected):
+    trainer, seen = pretraining(toy, precision=precision, epochs=1), set()
+    layer = trainer.model.bert.layers[0].ffn.linear1
+    layer.register_forward_hook(lambda module, _, output: seen.add(output.dtype) if module.training else None)
+    assert math.isfinite(trainer.fit()[0]["train"]["loss"]) and seen == {expected}
 
 
 def test_toy_data_has_separate_documents_and_valid_batches(toy):

@@ -11,7 +11,8 @@ from pathlib import Path
 
 from bert_pytorch.models import ONNX_FILES, artifact
 
-from .run import VARIANTS, start_worker, write_inputs
+from .conditions import environment
+from .run import VARIANTS, file_hashes, git_commit, start_worker, write_inputs
 
 CELLS, REPEATS = ("1x128", "8x128"), 3
 
@@ -30,15 +31,17 @@ def main(argv=None) -> None:
                     found = start_worker("memory", variant, inputs, [cell])
                     if found["torch_imported"] != (variant == "pytorch"):
                         raise RuntimeError(f"{variant}: PyTorch must be loaded for its own variant only")
-                    del found["conditions"]
                     runs.append({"variant": variant, "cell": cell, "repeat": repeat, **found})
                     print(variant, cell, f"{found['after_inference_mb']:.0f} MB after inference", flush=True)
     from bert_pytorch import hub
 
     weights = hub.fetch(hub.AG_NEWS_BERT) / "model.safetensors"
     sizes = {"pytorch": weights.stat().st_size, **{name: artifact(name).stat().st_size for name in ONNX_FILES}}
+    record = {
+        "commit": git_commit(), "environment": environment(), "model_files_sha256": file_hashes(), "file_bytes": sizes, "runs": runs,
+    }
     args.out.mkdir(parents=True, exist_ok=True)
-    (args.out / "memory.json").write_text(json.dumps({"file_bytes": sizes, "runs": runs}, indent=2) + "\n", encoding="utf-8")
+    (args.out / "memory.json").write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
 
 
 if __name__ == "__main__":

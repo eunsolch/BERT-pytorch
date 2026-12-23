@@ -17,7 +17,7 @@ Environment of the audit: Apple M2, macOS 27.3.1, Python 3.13, PyTorch 2.16.0. T
 | ReLU instead of GELU | **Confirmed** for the encoder | The MLM head already used GELU |
 | Special tokens are inserted twice | **Confirmed** for pretraining | Sequences start with `[CLS][CLS]` and end with `[SEP][SEP]`. Fine-tuning is not affected |
 | Sequences can exceed the maximum length | **Refuted** | A 400-word text gives exactly 128 tokens. The double special tokens waste two positions, nothing more |
-| Embedding start values and normalization differ from BERT | **Partly** | Embeddings start as in BERT (standard deviation 0.02). LayerNorm uses eps 1e-5 instead of 1e-12, and linear layers keep PyTorch's start values |
+| Embedding start values and normalization differ from BERT | **Partly** | Embeddings start as in Hugging Face's BERT (standard deviation 0.02). LayerNorm uses eps 1e-5 instead of 1e-12, and linear layers keep PyTorch's start values |
 | The MLM head has two biases | **Confirmed** | `bias` and `predictions.bias`, 30,522 values each, are added together |
 | Masking changes its input | **Partly** | `mask_tokens` does. The dataset passes a copy, so its data was safe |
 | Masking tensors are created on the wrong device | **Partly** | On the Apple GPU it works without a special-token mask and fails with one. The original pipeline masks on the CPU and never hits this |
@@ -26,7 +26,7 @@ Environment of the audit: Apple M2, macOS 27.3.1, Python 3.13, PyTorch 2.16.0. T
 | Scripts depend on notebook variables | **Confirmed** | Every script except `model.py` and `config.py` uses names it never defines |
 | Metrics are averaged per batch | **Confirmed** | The last, smaller test batch counts double. The recorded 0.9317 fits a true accuracy from 93.16% to 93.37% |
 | No held-out validation | **Confirmed** | All pretraining figures are training-set figures |
-| 93.17% is not reproducible | **Confirmed** | It is a real notebook output, but there is no seed, no version, no dataset name and no saved model |
+| 93.17% is not reproducible | **Confirmed** | It is a real notebook output, but there is no seed, no library version, no dataset revision and no saved model |
 | No tests, packaging or CI | **Confirmed** | |
 
 ## Further defects
@@ -35,7 +35,7 @@ Environment of the audit: Apple M2, macOS 27.3.1, Python 3.13, PyTorch 2.16.0. T
 - **Weight decay is applied to biases and LayerNorm.** BERT excludes both.
 - **Untrained parts are used for prediction.** The second segment embedding and all positions from 128 on never receive a gradient, yet the next-sentence demo feeds real pairs.
 - **No dropout before the classifier,** and no gradient clipping during fine-tuning.
-- **Most text is thrown away.** Each paragraph contributes at most its first 124 tokens.
+- **Long paragraphs are cut.** Each contributes at most its first 124 tokens. On the validation part of WikiText-2 this drops about a quarter of the text.
 - **Dead code:** the class `Attention` is a second, unused copy of the attention layer.
 - **The MLM demo fails** unless a sentence has exactly one `[MASK]`.
 - **Documentation:** the README described named entity recognition as a classification of `[CLS]`, which it is not. It listed tasks that were never implemented, did not name its datasets, and showed two figures of the BERT paper without credit.
@@ -46,4 +46,4 @@ The core of the encoder was correct, and the new model is built on it: attention
 
 ## What was done
 
-Each confirmed defect has a test that fails on the original behaviour. The corrected model is compared with Hugging Face's BERT at every stage; see [correctness.md](correctness.md). The old figures are kept, with their limits, in [history.md](history.md).
+The confirmed defects in the model, the masking, the sentence pairs, the metrics and the validation have tests for the correct behaviour. The scripts that depended on a notebook were replaced by a package with CI. The corrected model is compared with Hugging Face's BERT at every stage; see [correctness.md](correctness.md). The old figures are kept, with their limits, in [history.md](history.md).

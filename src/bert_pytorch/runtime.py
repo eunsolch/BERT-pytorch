@@ -35,7 +35,7 @@ class TorchClassifier:
 class OnnxClassifier:
     """An exported model in ONNX Runtime on the CPU."""
 
-    def __init__(self, path: str | Path, *, threads: int, expect_int8: bool = False):
+    def __init__(self, path: str | Path, *, threads: int, precision: str | None = None):
         import onnxruntime as ort
 
         options = ort.SessionOptions()
@@ -45,8 +45,8 @@ class OnnxClassifier:
         self._session = ort.InferenceSession(str(path), options, providers=["CPUExecutionProvider"])
         saved = self._session.get_modelmeta().custom_metadata_map
         self.config, self.labels = BertConfig(**json.loads(saved["bert_config"])), json.loads(saved["labels"])
-        if expect_int8 and saved.get("precision") != "int8":
-            raise ValueError(f"{Path(path).name} is not an INT8 model")
+        if precision is not None and saved.get("precision") != precision:
+            raise ValueError(f"{Path(path).name} is {saved.get('precision')!r}, not {precision!r}")
 
     def __call__(self, input_ids, token_type_ids, attention_mask) -> np.ndarray:
         _check(self.config, input_ids, token_type_ids, attention_mask)

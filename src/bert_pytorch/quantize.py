@@ -19,26 +19,34 @@ os.environ.setdefault("ORT_DISABLE_TELEMETRY", "1")
 
 
 def quantize(source: str | Path, target: str | Path, *, embeddings: bool = True) -> None:
-    """Write an INT8 version of ``source``. ``embeddings=False`` leaves the lookup tables in float32."""
+    """Write an INT8 version of ``source``. ``embeddings=False`` leaves the lookup tables in float32.
+
+    ONNX Runtime stores the matrices of linear layers as signed integers around zero, and the
+    lookup tables as unsigned integers with an offset. ``target`` appears only if every linear
+    layer, and every table that was asked for, was really quantized.
+    """
     import onnx
     from onnxruntime.quantization import QuantType, quantize_dynamic
     from onnxruntime.quantization.shape_inference import quant_pre_process
 
-    with tempfile.TemporaryDirectory() as folder:
-        prepared = Path(folder) / "prepared.onnx"
+    target = Path(target)
+    with tempfile.TemporaryDirectory(dir=target.parent) as folder:
+        prepared, result = Path(folder) / "prepared.onnx", Path(folder) / "result.onnx"
         quant_pre_process(str(source), str(prepared))
         quantize_dynamic(
-            str(prepared), str(target), op_types_to_quantize=["MatMul", "Gather"] if embeddings else ["MatMul"],
+            str(prepared), str(result), op_types_to_quantize=["MatMul", "Gather"] if embeddings else ["MatMul"],
             weight_type=QuantType.QInt8, per_channel=False, reduce_range=False,
         )
-    model = onnx.load(str(target))
-    kept = {p.key: p.value for p in onnx.load(str(source), load_external_data=False).metadata_props}
-    del model.metadata_props[:]
-    onnx.helper.set_model_props(model, {**kept, "precision": "int8" if embeddings else "int8, linear layers only"})
-    onnx.save(model, str(target))
-    found = inspect_model(target)
-    if not found["operators"].get("MatMulInteger") or found["float_products_with_constant_weight"]:
-        raise RuntimeError(f"quantization is incomplete: {found}")
+        model = onnx.load(str(result))
+        kept = {p.key: p.value for p in onnx.load(str(source), load_external_data=False).metadata_props}
+        del model.metadata_props[:]
+        onnx.helper.set_model_props(model, {**kept, "precision": "int8" if embeddings else "int8, linear layers only"})
+        onnx.save(model, str(result))
+        found = inspect_model(result)
+        complete = found["operators"].get("MatMulInteger") and not found["float_products_with_constant_weight"]
+        if not complete or found["quantized_embeddings"] != (3 if embeddings else 0):
+            raise RuntimeError(f"quantization is incomplete: {found}")
+        os.replace(result, target)
 
 
 def inspect_model(path: str | Path) -> dict:
@@ -47,6 +55,7 @@ def inspect_model(path: str | Path) -> dict:
 
     graph = onnx.load(str(path)).graph
     types = {i.name: onnx.helper.tensor_dtype_to_np_dtype(i.data_type).name for i in graph.initializer}
+    shapes = {i.name: tuple(i.dims) for i in graph.initializer}
     sizes = Counter()
     for i in graph.initializer:
         sizes[types[i.name]] += int(np.prod(i.dims, dtype=np.int64)) * np.dtype(types[i.name]).itemsize
@@ -57,6 +66,8 @@ def inspect_model(path: str | Path) -> dict:
             n.op_type in ("MatMul", "Gemm") and any(types.get(name) == "float32" for name in n.input[:2]) for n in graph.node
         ),
         "quantized_embeddings": sum(n.op_type == "Gather" and types.get(n.input[0]) in ("uint8", "int8") for n in graph.node),
+        "linear_weight_types": sorted({types[n.input[1]] for n in graph.node if n.op_type == "MatMulInteger"}),
+        "embedding_types": sorted({types[n.input[0]] for n in graph.node if n.op_type == "Gather" and len(shapes.get(n.input[0], ())) == 2}),
     }
 
 

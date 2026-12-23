@@ -8,16 +8,24 @@ Files are kept in ``BERT_ARTIFACTS``, by default ``~/.cache/bert-pytorch``, outs
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 from pathlib import Path
 
 ONNX_FILES = {"onnx-fp32": "fp32.onnx", "onnx-int8": "int8.onnx", "onnx-int8-linear": "int8_linear.onnx"}
+PRECISIONS = {"onnx-fp32": "fp32", "onnx-int8": "int8", "onnx-int8-linear": "int8, linear layers only"}
 BACKENDS = ["pytorch", *ONNX_FILES]
 
 
 def artifact(backend: str) -> Path:
     return Path(os.environ.get("BERT_ARTIFACTS", Path.home() / ".cache/bert-pytorch")) / ONNX_FILES[backend]
+
+
+def file_hash(backend: str) -> str:
+    """SHA-256 of the file behind a variant."""
+    with artifact(backend).open("rb") as f:
+        return hashlib.file_digest(f, "sha256").hexdigest()
 
 
 def load_classifier(backend: str, *, threads: int):
@@ -33,7 +41,7 @@ def load_classifier(backend: str, *, threads: int):
     path = artifact(backend)
     if not path.exists():
         raise FileNotFoundError(f"{path.name} does not exist yet; run: python -m bert_pytorch.models")
-    return OnnxClassifier(path, threads=threads, expect_int8=backend == "onnx-int8")
+    return OnnxClassifier(path, threads=threads, precision=PRECISIONS[backend])
 
 
 def build() -> None:
@@ -62,7 +70,7 @@ def describe() -> dict:
     report = {}
     for name in ONNX_FILES:
         path = artifact(name)
-        report[name] = {"bytes": path.stat().st_size, **inspect_model(path), "executed": profile_operators(path, batch, threads=4)}
+        report[name] = {"bytes": path.stat().st_size, "sha256": file_hash(name), **inspect_model(path), "executed": profile_operators(path, batch, threads=4)}
     return report
 
 

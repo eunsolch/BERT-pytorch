@@ -7,9 +7,9 @@ It reads commit 5d7865a from Git history (a full clone is needed), executes the 
 """
 from __future__ import annotations
 
-import ast
 import builtins
 import subprocess
+import symtable
 from pathlib import Path
 
 import torch
@@ -34,17 +34,15 @@ class WordTokenizer:
 
 
 def undefined_names(code: str) -> list[str]:
-    tree, known = ast.parse(code), set(dir(builtins))
-    for node in ast.walk(tree):
-        if isinstance(node, (ast.Import, ast.ImportFrom)):
-            known |= {(a.asname or a.name).split(".")[0] for a in node.names}
-        elif isinstance(node, (ast.FunctionDef, ast.ClassDef)):
-            known.add(node.name)
-        elif isinstance(node, ast.arg):
-            known.add(node.arg)
-        elif isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store):
-            known.add(node.id)
-    return sorted({n.id for n in ast.walk(tree) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load)} - known)
+    """Names that a script uses but neither defines nor imports, looked up scope by scope."""
+    module = symtable.symtable(code, "script", "exec")
+    defined = {s.get_name() for s in module.get_symbols() if s.is_assigned() or s.is_imported()} | {t.get_name() for t in module.get_children()}
+    used, scopes = set(), [module]
+    while scopes:
+        scope = scopes.pop()
+        scopes += scope.get_children()
+        used |= {s.get_name() for s in scope.get_symbols() if s.is_referenced() and (scope is module or s.is_global())}
+    return sorted(used - defined - set(dir(builtins)))
 
 
 def main() -> None:

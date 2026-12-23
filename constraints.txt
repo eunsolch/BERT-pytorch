@@ -1,4 +1,5 @@
-# Exact versions behind the published results. Use: pip install -c constraints.txt -e ".[data,onnx,reference,bench,test]"
+# Exact versions behind the published results, for Python 3.13 (3.12 or later is required).
+# pip install -c constraints.txt -e ".[data,onnx,reference,bench,test]"
 annotated-doc==0.0.7
 annotated-types==0.8.0
 anyio==4.16.0
