@@ -1,0 +1,35 @@
+{
+  "onnx-fp32": {
+    "changed": 0,
+    "right_to_wrong": 0,
+    "wrong_to_right": 0,
+    "wrong_to_other_wrong": 0,
+    "accuracy_change_points": 0.0,
+    "interval_95_points": [
+      0.0,
+      0.0
+    ]
+  },
+  "onnx-int8": {
+    "changed": 191,
+    "right_to_wrong": 119,
+    "wrong_to_right": 56,
+    "wrong_to_other_wrong": 16,
+    "accuracy_change_points": -0.8289473684210527,
+    "interval_95_points": [
+      -1.1696006065190077,
+      -0.4882941303230979
+    ]
+  },
+  "onnx-int8-linear": {
+    "changed": 197,
+    "right_to_wrong": 123,
+    "wrong_to_right": 55,
+    "wrong_to_other_wrong": 19,
+    "accuracy_change_points": -0.8947368421052632,
+    "interval_95_points": [
+      -1.238222793243789,
+      -0.5512508909667372
+    ]
+  }
+}

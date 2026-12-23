@@ -1,0 +1,83 @@
+{
+  "backend": "onnx-int8-linear",
+  "dataset": {
+    "repo": "fancyzhx/ag_news",
+    "revision": "eb185aade064a813bc0b7f42de02595523103ca4",
+    "part": "test",
+    "texts": 7600
+  },
+  "checkpoint": {
+    "repo": "finetunes/multiberts-seed_0-ag_news",
+    "revision": "2330d2c6bb9cb4eca769f3063d63329cbf1793d1"
+  },
+  "max_length": 128,
+  "batch_size": 1,
+  "threads": 4,
+  "seconds": 173.0,
+  "metrics": {
+    "correct": 7135,
+    "total": 7600,
+    "accuracy": 0.9388157894736842,
+    "macro_precision": 0.9397627513003208,
+    "macro_recall": 0.9388157894736842,
+    "macro_f1": 0.9387175443288434,
+    "per_class": {
+      "World": {
+        "precision": 0.912142152023692,
+        "recall": 0.9726315789473684,
+        "f1": 0.9414161996943454,
+        "support": 1900
+      },
+      "Sports": {
+        "precision": 0.9919614147909968,
+        "recall": 0.9742105263157895,
+        "f1": 0.9830058417419012,
+        "support": 1900
+      },
+      "Business": {
+        "precision": 0.9457627118644067,
+        "recall": 0.8810526315789474,
+        "f1": 0.9122615803814715,
+        "support": 1900
+      },
+      "Sci/Tech": {
+        "precision": 0.9091847265221878,
+        "recall": 0.9273684210526316,
+        "f1": 0.9181865554976552,
+        "support": 1900
+      }
+    },
+    "confusion": [
+      [
+        1848,
+        6,
+        23,
+        23
+      ],
+      [
+        35,
+        1851,
+        10,
+        4
+      ],
+      [
+        74,
+        3,
+        1674,
+        149
+      ],
+      [
+        69,
+        6,
+        63,
+        1762
+      ]
+    ]
+  },
+  "tokens": {
+    "median": 50.0,
+    "p95": 79.0,
+    "max": 128,
+    "truncated": 51
+  }
+}

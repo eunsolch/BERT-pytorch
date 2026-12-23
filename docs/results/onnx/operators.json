@@ -1,0 +1,352 @@
+{
+  "onnx-fp32": {
+    "bytes": 438036365,
+    "operators": {
+      "Add": 98,
+      "Cast": 1,
+      "Concat": 2,
+      "Div": 12,
+      "Gather": 4,
+      "Gelu": 12,
+      "Gemm": 2,
+      "LayerNormalization": 25,
+      "MatMul": 96,
+      "Not": 1,
+      "Range": 1,
+      "Reshape": 48,
+      "Shape": 2,
+      "Softmax": 12,
+      "Squeeze": 1,
+      "Tanh": 1,
+      "Transpose": 48,
+      "Unsqueeze": 2,
+      "Where": 12
+    },
+    "weight_bytes": {
+      "float32": 437941272,
+      "int64": 64
+    },
+    "float_products_with_constant_weight": 74,
+    "quantized_embeddings": 0,
+    "executed": {
+      "MatMul": {
+        "nodes": 84,
+        "time_share": 0.8632687392447101
+      },
+      "SkipLayerNormalization": {
+        "nodes": 24,
+        "time_share": 0.04161165831183281
+      },
+      "BiasGelu": {
+        "nodes": 12,
+        "time_share": 0.028214157280049043
+      },
+      "Where": {
+        "nodes": 12,
+        "time_share": 0.015280053869973524
+      },
+      "FusedMatMul": {
+        "nodes": 12,
+        "time_share": 0.014107078640024522
+      },
+      "Transpose": {
+        "nodes": 48,
+        "time_share": 0.013025817522705277
+      },
+      "Add": {
+        "nodes": 38,
+        "time_share": 0.006958204913462908
+      },
+      "Softmax": {
+        "nodes": 12,
+        "time_share": 0.006026582611486951
+      },
+      "Reshape": {
+        "nodes": 48,
+        "time_share": 0.002823829257284635
+      },
+      "Cast": {
+        "nodes": 1,
+        "time_share": 0.002551100448675093
+      },
+      "LayerNormalization": {
+        "nodes": 1,
+        "time_share": 0.002237341642310134
+      },
+      "Gather": {
+        "nodes": 4,
+        "time_share": 0.0011198775857949321
+      },
+      "FusedGemm": {
+        "nodes": 1,
+        "time_share": 0.0011029828808368188
+      },
+      "Squeeze": {
+        "nodes": 1,
+        "time_share": 0.000617863495610997
+      },
+      "Shape": {
+        "nodes": 2,
+        "time_share": 0.00036685645051902946
+      },
+      "Concat": {
+        "nodes": 2,
+        "time_share": 0.000337894099162264
+      },
+      "Unsqueeze": {
+        "nodes": 2,
+        "time_share": 0.00013274411038517514
+      },
+      "Gemm": {
+        "nodes": 1,
+        "time_share": 0.00011102234686760103
+      },
+      "Range": {
+        "nodes": 1,
+        "time_share": 0.0001061952883081401
+      }
+    }
+  },
+  "onnx-int8": {
+    "bytes": 109953222,
+    "operators": {
+      "Add": 100,
+      "Cast": 75,
+      "Concat": 2,
+      "DequantizeLinear": 3,
+      "Div": 12,
+      "DynamicQuantizeLinear": 50,
+      "Gather": 4,
+      "Gelu": 12,
+      "LayerNormalization": 25,
+      "MatMul": 24,
+      "MatMulInteger": 74,
+      "Mul": 148,
+      "Range": 1,
+      "Reshape": 48,
+      "Shape": 2,
+      "Softmax": 12,
+      "Squeeze": 1,
+      "Tanh": 1,
+      "Transpose": 48,
+      "Unsqueeze": 2,
+      "Where": 12
+    },
+    "weight_bytes": {
+      "float32": 488780,
+      "int64": 64,
+      "uint8": 23835651,
+      "int8": 85527626
+    },
+    "float_products_with_constant_weight": 0,
+    "quantized_embeddings": 3,
+    "executed": {
+      "DynamicQuantizeMatMul": {
+        "nodes": 38,
+        "time_share": 0.5160787426940955
+      },
+      "MatMulIntegerToFloat": {
+        "nodes": 36,
+        "time_share": 0.1622888766165033
+      },
+      "SkipLayerNormalization": {
+        "nodes": 24,
+        "time_share": 0.09616181140411431
+      },
+      "Gelu": {
+        "nodes": 12,
+        "time_share": 0.05937917069354319
+      },
+      "FusedMatMul": {
+        "nodes": 12,
+        "time_share": 0.03161673339776336
+      },
+      "Where": {
+        "nodes": 12,
+        "time_share": 0.031185282341571172
+      },
+      "MatMul": {
+        "nodes": 12,
+        "time_share": 0.030656035712642093
+      },
+      "Transpose": {
+        "nodes": 48,
+        "time_share": 0.029097059229600993
+      },
+      "Softmax": {
+        "nodes": 12,
+        "time_share": 0.016912881402733674
+      },
+      "DynamicQuantizeLinear": {
+        "nodes": 12,
+        "time_share": 0.007294399190022551
+      },
+      "Reshape": {
+        "nodes": 48,
+        "time_share": 0.0070930553637995305
+      },
+      "LayerNormalization": {
+        "nodes": 1,
+        "time_share": 0.004239725712181877
+      },
+      "DequantizeLinear": {
+        "nodes": 3,
+        "time_share": 0.0027152653136361545
+      },
+      "Gather": {
+        "nodes": 4,
+        "time_share": 0.0022320401307009065
+      },
+      "Add": {
+        "nodes": 2,
+        "time_share": 0.0011620415113442865
+      },
+      "Concat": {
+        "nodes": 2,
+        "time_share": 0.0004372037369414147
+      },
+      "Shape": {
+        "nodes": 2,
+        "time_share": 0.00039693497169681073
+      },
+      "Unsqueeze": {
+        "nodes": 2,
+        "time_share": 0.00027037599521376963
+      },
+      "Tanh": {
+        "nodes": 1,
+        "time_share": 0.0002531179529660822
+      },
+      "Cast": {
+        "nodes": 1,
+        "time_share": 0.00024161259146762392
+      },
+      "Range": {
+        "nodes": 1,
+        "time_share": 0.00016107506097841595
+      },
+      "Squeeze": {
+        "nodes": 1,
+        "time_share": 0.0001265589764830411
+      }
+    }
+  },
+  "onnx-int8-linear": {
+    "bytes": 181459189,
+    "operators": {
+      "Add": 100,
+      "Cast": 75,
+      "Concat": 2,
+      "Div": 12,
+      "DynamicQuantizeLinear": 50,
+      "Gather": 4,
+      "Gelu": 12,
+      "LayerNormalization": 25,
+      "MatMul": 24,
+      "MatMulInteger": 74,
+      "Mul": 148,
+      "Range": 1,
+      "Reshape": 48,
+      "Shape": 2,
+      "Softmax": 12,
+      "Squeeze": 1,
+      "Tanh": 1,
+      "Transpose": 48,
+      "Unsqueeze": 2,
+      "Where": 12
+    },
+    "weight_bytes": {
+      "float32": 95831360,
+      "int64": 64,
+      "int8": 85527626
+    },
+    "float_products_with_constant_weight": 0,
+    "quantized_embeddings": 0,
+    "executed": {
+      "DynamicQuantizeMatMul": {
+        "nodes": 38,
+        "time_share": 0.47460635745044544
+      },
+      "MatMulIntegerToFloat": {
+        "nodes": 36,
+        "time_share": 0.18039073885364276
+      },
+      "SkipLayerNormalization": {
+        "nodes": 24,
+        "time_share": 0.1091187008974064
+      },
+      "Gelu": {
+        "nodes": 12,
+        "time_share": 0.05501134085007067
+      },
+      "FusedMatMul": {
+        "nodes": 12,
+        "time_share": 0.03732618914565596
+      },
+      "Transpose": {
+        "nodes": 48,
+        "time_share": 0.03632907092688165
+      },
+      "MatMul": {
+        "nodes": 12,
+        "time_share": 0.03454850267907038
+      },
+      "Where": {
+        "nodes": 12,
+        "time_share": 0.029847802504848624
+      },
+      "Softmax": {
+        "nodes": 12,
+        "time_share": 0.016479843967434776
+      },
+      "DynamicQuantizeLinear": {
+        "nodes": 12,
+        "time_share": 0.008267315341376024
+      },
+      "Reshape": {
+        "nodes": 48,
+        "time_share": 0.006525097794286842
+      },
+      "Gather": {
+        "nodes": 4,
+        "time_share": 0.004098046305731786
+      },
+      "LayerNormalization": {
+        "nodes": 1,
+        "time_share": 0.003352946977416916
+      },
+      "Add": {
+        "nodes": 2,
+        "time_share": 0.0023119993863887885
+      },
+      "Shape": {
+        "nodes": 2,
+        "time_share": 0.00044377239406988593
+      },
+      "Concat": {
+        "nodes": 2,
+        "time_share": 0.000410900364879524
+      },
+      "Unsqueeze": {
+        "nodes": 2,
+        "time_share": 0.00026297623352289535
+      },
+      "Cast": {
+        "nodes": 1,
+        "time_share": 0.00023558287586426043
+      },
+      "Range": {
+        "nodes": 1,
+        "time_share": 0.00015340280288835562
+      },
+      "Squeeze": {
+        "nodes": 1,
+        "time_share": 0.00014244545982490165
+      },
+      "Tanh": {
+        "nodes": 1,
+        "time_share": 0.00013696678829317466
+      }
+    }
+  }
+}
