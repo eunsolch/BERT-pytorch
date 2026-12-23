@@ -138,7 +138,7 @@ Python 3.11 or later. The model alone needs only PyTorch, NumPy and safetensors.
 git clone https://github.com/eunsolch/BERT-pytorch.git
 cd BERT-pytorch
 pip install -e ".[data,onnx]"
-python -m bert_pytorch.models    # downloads the weights and writes three ONNX files, about 1.2 GB in total
+python -m bert_pytorch.models    # downloads the weights and writes four ONNX files, about 1.3 GB in total
 ```
 
 ## Example

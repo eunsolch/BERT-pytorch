@@ -1,6 +1,7 @@
 """Latency of the three variants, following docs/benchmark.md.
 
     python -m benchmarks.run --out artifacts/my-mac/m2      # continues if it was interrupted; other code needs a new folder
+    python -m benchmarks.run --plan mixed --out artifacts/my-mac/mixed/m2      # the follow-up in docs/mixed_precision.md
 
 Needs the files made by ``python -m bert_pytorch.models``.
 """
@@ -16,6 +17,7 @@ import sys
 import tempfile
 import time
 from pathlib import Path
+from typing import NamedTuple
 
 import numpy as np
 
@@ -33,8 +35,25 @@ def order_of(number: int) -> tuple[str, ...]:
     return orders[(0, 3, 4, 1, 2, 5)[number]]
 
 
-def cells_of(number: int) -> list[tuple[int, int]]:
-    return random.Random(number).sample(CELLS, len(CELLS))
+def cells_of(number: int, cells: list[tuple[int, int]] = CELLS) -> list[tuple[int, int]]:
+    return random.Random(number).sample(cells, len(cells))
+
+
+class Plan(NamedTuple):
+    """What is measured, and in which order in each round."""
+
+    variants: tuple[str, ...]
+    cells: list[tuple[int, int]]
+    orders: list[tuple[str, ...]]
+
+
+FOUR = (*VARIANTS, "onnx-int8-mixed")
+# Each variant takes every position twice and directly follows every other variant twice within the rounds.
+BALANCED = [(3, 1, 0, 2), (1, 2, 3, 0), (2, 0, 1, 3), (0, 3, 2, 1), (2, 0, 3, 1), (3, 2, 1, 0), (1, 3, 0, 2), (0, 1, 2, 3)]
+PLANS = {
+    "original": Plan(VARIANTS, CELLS, [order_of(number) for number in range(ROUNDS)]),
+    "mixed": Plan(FOUR, [(b, n) for b in (1, 8) for n in (64, 128, 256)], [tuple(FOUR[i] for i in order) for order in BALANCED]),
+}
 
 
 def fill(encoded: list[list[int]], *, batch: int, length: int, cls: int, sep: int) -> np.ndarray:
@@ -100,12 +119,12 @@ def close_block(rows: list[dict], *, expected: int) -> list[dict]:
     return [{**r, "accepted": False, "problems": r["problems"] or ["block not finished"]} for r in rows]
 
 
-def file_hashes() -> dict[str, str]:
+def file_hashes(variants: tuple[str, ...] = VARIANTS) -> dict[str, str]:
     """SHA-256 of the model files, so that results can be tied to them."""
     from bert_pytorch import hub
     from bert_pytorch.models import file_hash
 
-    return {v: hub.AG_NEWS_BERT.files["model.safetensors"] if v == "pytorch" else file_hash(v) for v in VARIANTS}
+    return {v: hub.AG_NEWS_BERT.files["model.safetensors"] if v == "pytorch" else file_hash(v) for v in variants}
 
 
 def git_commit() -> str:
@@ -119,16 +138,21 @@ def git_commit() -> str:
 def main(argv=None) -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--out", type=Path, required=True)
-    parser.add_argument("--rounds", type=int, default=ROUNDS)
+    parser.add_argument("--plan", choices=PLANS, default="original")
+    parser.add_argument("--rounds", type=int, help="fewer rounds than planned; for trials, never for results")
     parser.add_argument("--any-conditions", action="store_true", help="accept every block; for trials, never for results")
     args = parser.parse_args(argv)
+    plan = PLANS[args.plan]
+    rounds = args.rounds or len(plan.orders)
+    if not 1 <= rounds <= len(plan.orders):
+        parser.error(f"this plan has {len(plan.orders)} rounds")
     args.out.mkdir(parents=True, exist_ok=True)
     raw = args.out / "latency.jsonl"
     settings = {
-        "commit": git_commit(), "threads": THREADS, "warmup": WARMUP, "samples_per_round": SAMPLES, "rounds": args.rounds,
+        "commit": git_commit(), "plan": args.plan, "threads": THREADS, "warmup": WARMUP, "samples_per_round": SAMPLES, "rounds": rounds,
         "rest_seconds": REST_SECONDS, "conditions_checked": not args.any_conditions,
     }
-    record = {"environment": environment(), "settings": settings, "model_files_sha256": file_hashes()}
+    record = {"environment": environment(), "settings": settings, "model_files_sha256": file_hashes(plan.variants)}
     described = args.out / "environment.json"
     if raw.exists():
         before = json.loads(described.read_text(encoding="utf-8"))
@@ -140,14 +164,14 @@ def main(argv=None) -> None:
     with tempfile.TemporaryDirectory() as folder:
         inputs = Path(folder) / "inputs.npz"
         write_inputs(inputs)
-        for number in range(args.rounds):
-            for position, variant in enumerate(order_of(number)):
+        for number in range(rounds):
+            for position, variant in enumerate(plan.orders[number]):
                 if (number, variant) in finished:
                     continue
                 before = rest(REST_SECONDS, any_conditions=args.any_conditions)
                 load = round(os.getloadavg()[0], 2)
                 options = ["--any-conditions"] if args.any_conditions else []
-                cells = [name_of(*c) for c in cells_of(number)]
+                cells = [name_of(*c) for c in cells_of(number, plan.cells)]
                 block = close_block(start_worker("latency", variant, inputs, cells, *options)["rows"], expected=len(cells))
                 shared = {"variant": variant, "round": number, "position": position, "block": str(time.time_ns())}
                 started = {"conditions_before": before._asdict(), "load_before": load}

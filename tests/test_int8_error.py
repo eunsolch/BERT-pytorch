@@ -37,8 +37,21 @@ def test_only_what_was_asked_for_is_rounded(model):
 
 
 def test_an_unknown_layer_is_an_error(model):
-    with pytest.raises(ValueError, match="no linear layer"):
-        rounded(model, inputs=["layers.99"])
+    for part in ({"inputs": ["layers.99"]}, {"keep_float": ["layers.99"]}):
+        with pytest.raises(ValueError, match="no linear layer"):
+            rounded(model, **part)
+
+
+def test_a_kept_layer_keeps_its_weights_and_inputs(model):
+    everything = linear_layers(model)
+    batch = make_batch(model.config, 1, 12)
+    with torch.inference_mode():
+        assert torch.equal(rounded(model, embeddings=False, keep_float=everything)(*batch), model(*batch))
+    copy = rounded(model, keep_float=everything[:1])
+    kept, changed = (dict(copy.named_modules())[name] for name in everything[:2])
+    before = dict(model.named_modules())
+    assert torch.equal(kept.weight, before[everything[0]].weight) and not kept._forward_pre_hooks
+    assert not torch.equal(changed.weight, before[everything[1]].weight) and changed._forward_pre_hooks
 
 
 def test_input_ranges_and_their_step(model):

@@ -19,6 +19,42 @@ def test_six_rounds_use_all_six_orders():
         assert sorted(o[position] for o in orders) == sorted([*run.VARIANTS] * 2)
 
 
+def test_the_second_plan_is_balanced():
+    plan = run.PLANS["mixed"]
+    assert plan.variants == (*run.VARIANTS, "onnx-int8-mixed") and len(plan.orders) == 8
+    assert plan.cells == [(b, n) for b in (1, 8) for n in (64, 128, 256)]
+    followed = [pair for order in plan.orders for pair in itertools.pairwise(order)]
+    for variant in plan.variants:
+        assert all([o[position] for o in plan.orders].count(variant) == 2 for position in range(4))
+        assert all(followed.count((variant, other)) == 2 for other in plan.variants if other != variant)
+    one_run = [variant for order in plan.orders for variant in order]
+    assert all(a != b for a, b in itertools.pairwise(one_run))
+
+
+def test_the_first_plan_is_what_it_was():
+    """Compared with the published run, so that adding a plan cannot change the old one."""
+    plan = run.PLANS["original"]
+    assert plan.variants == run.VARIANTS and plan.cells == run.CELLS and len(plan.orders) == run.ROUNDS == 6
+    lines = (run.ROOT / "docs/results/m2/latency.jsonl").read_text(encoding="utf-8").splitlines()
+    measured = [json.loads(line) for line in lines]
+    for number, order in enumerate(plan.orders):
+        rows = [r for r in measured if r["round"] == number]
+        assert list(dict.fromkeys(r["variant"] for r in rows)) == list(order)
+        for variant in order:
+            assert [(r["batch"], r["length"]) for r in rows if r["variant"] == variant] == run.cells_of(number, plan.cells)
+
+
+def test_memory_needs_only_the_files_of_its_own_plan(monkeypatch, tmp_path):
+    from benchmarks import memory
+
+    monkeypatch.setenv("BERT_ARTIFACTS", str(tmp_path))
+    for name in ("fp32.onnx", "int8.onnx", "int8_linear.onnx"):
+        (tmp_path / name).write_bytes(b"x" * 7)
+    assert memory.onnx_sizes("original") == {"onnx-fp32": 7, "onnx-int8": 7, "onnx-int8-linear": 7}
+    with pytest.raises(FileNotFoundError, match="int8_mixed.onnx"):  # before anything is measured
+        memory.onnx_sizes("mixed")
+
+
 def test_cells_are_shuffled_per_round_and_equal_for_all_variants():
     assert len(run.CELLS) == 12 and run.cells_of(0) != run.cells_of(1)
     assert run.cells_of(3) == run.cells_of(3) and sorted(run.cells_of(3)) == sorted(run.CELLS)

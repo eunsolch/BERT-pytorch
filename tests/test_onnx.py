@@ -10,7 +10,7 @@ pytest.importorskip("onnxruntime", reason='needs the "onnx" extra')
 from bert_pytorch.config import BertConfig  # noqa: E402
 from bert_pytorch.export import export_onnx  # noqa: E402
 from bert_pytorch.model import BertForSequenceClassification  # noqa: E402
-from bert_pytorch.quantize import inspect_model, profile_operators, quantize  # noqa: E402
+from bert_pytorch.quantize import compare_weights, inspect_model, linear_layers, profile_operators, quantize  # noqa: E402
 from bert_pytorch.runtime import OnnxClassifier, TorchClassifier  # noqa: E402
 from tests.inputs import make_batch, pad_right  # noqa: E402
 from tests.tolerances import ONNX_TINY_LOGITS  # noqa: E402
@@ -167,3 +167,96 @@ def test_int8_logits_are_what_8_bit_rounding_gives(files):
     assert np.abs(theirs - logits(rounded(model))).mean() < 0.2 * error
     for different in (rounded(model, weights=False), rounded(model, inputs=linear_layers(model)[:-3]), rounded(model, embeddings=False)):
         assert np.abs(theirs - logits(different)).mean() > 0.2 * error
+
+
+# --- Single layers left in float32 ----------------------------------------------------------
+
+KEPT = ["bert.layers.0.ffn.linear2", "bert.layers.1.attn.w_q"]
+
+
+@pytest.fixture(scope="module")
+def mixed(files, tmp_path_factory):
+    path = tmp_path_factory.mktemp("mixed") / "mixed.onnx"
+    quantize(files[1] / "fp32.onnx", path, keep_float=KEPT)
+    return path
+
+
+def test_exactly_the_named_layers_stay_in_float(files, mixed):
+    batch = numpy_batch(1, 12)
+    full, some, none = (linear_layers(path, batch) for path in (files[1] / "int8.onnx", mixed, files[1] / "fp32.onnx"))
+    assert len(full) == len(some) == len(none) == 6 * LAYERS + 2 and set(full) == set(some) == set(none)
+    assert {name for name, layer in some.items() if layer["weight_type"] == "float32"} == set(KEPT)
+    assert {layer["weight_type"] for layer in full.values()} == {"int8"} and {layer["weight_type"] for layer in none.values()} == {"float32"}
+    assert some[KEPT[0]]["weight_shape"] == [64, 32]
+
+
+def test_the_runtime_really_executes_these_layers_in_float(files, mixed):
+    """The file says what should run; the profile says what did."""
+    for name, layer in linear_layers(mixed, numpy_batch(1, 12)).items():
+        if name in KEPT:
+            assert layer["kernel"] == "MatMul" and layer["input_types"] == ["float"]
+        else:
+            assert layer["kernel"] in {"DynamicQuantizeMatMul", "MatMulIntegerToFloat"} and "int8" in layer["input_types"], name
+    fp32 = linear_layers(files[1] / "fp32.onnx", numpy_batch(1, 12)).values()
+    assert {layer["kernel"] for layer in fp32} == {"MatMul", "Gemm", "FusedGemm"} and all(layer["input_types"] == ["float"] for layer in fp32)
+
+
+def test_all_other_weights_are_those_of_the_int8_file(files, mixed):
+    found = compare_weights(mixed, files[1] / "int8.onnx")
+    assert found["different"] == [] and len(found["only_in_first"]) == 2 and len(found["only_in_second"]) == 2 * 3
+    against_fp32 = compare_weights(mixed, files[1] / "fp32.onnx")
+    assert against_fp32["different"] == [] and not set(found["only_in_first"]) & set(against_fp32["only_in_first"])
+    assert compare_weights(files[1] / "fp32.onnx", files[1] / "fp32.onnx") == {
+        "identical": len(onnx.load(str(files[1] / "fp32.onnx")).graph.initializer), "different": [], "only_in_first": [], "only_in_second": []}
+
+
+def test_a_changed_weight_is_noticed(files, tmp_path):
+    model = onnx.load(str(files[1] / "int8.onnx"))
+    weight = max(model.graph.initializer, key=lambda i: len(i.raw_data))
+    weight.raw_data = bytes([weight.raw_data[0] ^ 1]) + weight.raw_data[1:]
+    onnx.save(model, str(tmp_path / "changed.onnx"))
+    assert compare_weights(tmp_path / "changed.onnx", files[1] / "int8.onnx")["different"] == [weight.name]
+
+
+@pytest.mark.parametrize("unknown", ["bert.layers.9.ffn.linear2", "node_MatMul_1", "classifier"])
+def test_a_layer_that_cannot_be_kept_is_an_error(files, tmp_path, unknown):
+    with pytest.raises(ValueError, match="cannot stay in float32"):
+        quantize(files[1] / "fp32.onnx", tmp_path / "mixed.onnx", keep_float=[unknown])
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_the_wrong_layer_in_float_leaves_no_file(files, tmp_path, monkeypatch):
+    """The number of float layers would be right here, so only comparing the names helps."""
+    import onnxruntime.quantization as ort_quantization
+
+    original = ort_quantization.quantize_dynamic
+    other = linear_layers(files[1] / "fp32.onnx", numpy_batch(1, 4))["bert.layers.0.attn.w_o"]["node"]
+    monkeypatch.setattr(ort_quantization, "quantize_dynamic", lambda *a, nodes_to_exclude, **o: original(*a, nodes_to_exclude=[other], **o))
+    with pytest.raises(RuntimeError, match="incomplete"):
+        quantize(files[1] / "fp32.onnx", tmp_path / "mixed.onnx", keep_float=KEPT[:1])
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_a_mixed_file_cannot_pass_as_plain_int8(files, mixed):
+    assert OnnxClassifier(mixed, threads=1, precision=f"int8, float32: {', '.join(KEPT)}").labels == ["x", "y", "z"]
+    for path, claimed in ((mixed, "int8"), (files[1] / "int8.onnx", f"int8, float32: {', '.join(KEPT)}")):
+        with pytest.raises(ValueError, match="is 'int8"):
+            OnnxClassifier(path, threads=1, precision=claimed)
+    onnx.checker.check_model(str(mixed), full_check=True)
+    assert b"/Users/" not in mixed.read_bytes()
+
+
+def test_mixed_logits_are_what_8_bit_rounding_gives(files, mixed):
+    from benchmarks.int8_error import rounded
+
+    model = files[0]
+    batches = [numpy_batch(1, 16, seed=seed) for seed in range(20)]
+    classify = OnnxClassifier(mixed, threads=1)
+
+    def logits(m):
+        return np.concatenate([TorchClassifier(m, threads=1)(*b) for b in batches])
+
+    theirs = np.concatenate([classify(*b) for b in batches])
+    error = np.abs(theirs - logits(model)).mean()
+    assert np.abs(theirs - logits(rounded(model, keep_float=KEPT))).mean() < 0.2 * error
+    assert np.abs(theirs - logits(rounded(model))).mean() > 0.2 * error

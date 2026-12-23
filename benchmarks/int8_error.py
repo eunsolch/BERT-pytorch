@@ -37,15 +37,20 @@ def linear_layers(model: nn.Module) -> list[str]:
     return [name for name, m in model.named_modules() if isinstance(m, nn.Linear)]
 
 
-def rounded(model: nn.Module, *, weights: bool = True, inputs: Iterable[str] | None = None, embeddings: bool = True) -> nn.Module:
-    """A copy of ``model`` with parts rounded to 8 bits. ``inputs`` names linear layers; None means all."""
-    known = linear_layers(model)
+def rounded(
+    model: nn.Module, *, weights: bool = True, inputs: Iterable[str] | None = None, embeddings: bool = True, keep_float: Iterable[str] = (),
+) -> nn.Module:
+    """A copy of ``model`` with parts rounded to 8 bits. ``inputs`` names linear layers; None means all.
+
+    Layers in ``keep_float`` keep both their weights and their inputs.
+    """
+    known, keep_float = linear_layers(model), set(keep_float)
     inputs = known if inputs is None else list(inputs)
-    if unknown := set(inputs) - set(known):
+    if unknown := {*inputs, *keep_float} - set(known):
         raise ValueError(f"no linear layer called {sorted(unknown)}")
     model = copy.deepcopy(model)
     for name, module in model.named_modules():
-        if isinstance(module, nn.Linear):
+        if isinstance(module, nn.Linear) and name not in keep_float:
             if weights:
                 module.weight.data = to_int8(module.weight.data)
             if name in inputs:

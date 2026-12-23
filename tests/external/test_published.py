@@ -11,13 +11,13 @@ import pytest
 
 from benchmarks import report
 from bert_pytorch.data.ag_news import load_test
-from bert_pytorch.models import ONNX_FILES, artifact
+from bert_pytorch.models import artifact
 
 ROOT = Path(__file__).resolve().parents[2]
 EXAMPLES = re.findall(r"```python\n(.*?)```", (ROOT / "README.md").read_text(encoding="utf-8"), flags=re.S)
 
 
-@pytest.mark.skipif(not all(artifact(name).exists() for name in ONNX_FILES), reason="run python -m bert_pytorch.models first")
+@pytest.mark.skipif(not all(artifact(name).exists() for name in ("onnx-fp32", "onnx-int8")), reason="run python -m bert_pytorch.models first")
 @pytest.mark.parametrize("number", range(len(EXAMPLES)))
 def test_readme_examples_print_what_they_say(number, capsys):
     exec(compile(EXAMPLES[number], f"README example {number + 1}", "exec"), {})
