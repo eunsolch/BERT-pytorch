@@ -205,3 +205,10 @@ cython_debug/
 marimo/_static/
 marimo/_lsp/
 __marimo__/
+
+# Models and local output. Results worth keeping are committed under docs/results/.
+*.onnx
+*.onnx.data
+*.safetensors
+/artifacts/
+.DS_Store

@@ -1,0 +1,40 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "bert-pytorch-inference"
+version = "0.1.0"
+description = "BERT in PyTorch, checked against Hugging Face, with ONNX export and INT8 inference on the CPU."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Eunsol Choi" }]
+requires-python = ">=3.11"
+keywords = ["bert", "pytorch", "onnx", "quantization", "inference"]
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "Operating System :: MacOS",
+  "Operating System :: POSIX :: Linux",
+  "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+dependencies = ["torch>=2.14", "numpy", "safetensors>=0.5"]
+
+[project.optional-dependencies]
+data = ["huggingface-hub>=1", "tokenizers>=0.22", "pyarrow>=20"]
+onnx = ["onnx>=1.20", "onnxscript>=0.6", "onnxruntime>=1.24"]
+reference = ["transformers>=5.24,<6"]
+bench = ["matplotlib>=3.8"]
+test = ["pytest>=8"]
+
+[project.urls]
+Repository = "https://github.com/eunsolch/BERT-pytorch"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src", "."]
+addopts = "-ra"
+norecursedirs = ["external", ".*", "build", "*.egg-info"]  # they download checkpoints; run them by path
