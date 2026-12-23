@@ -1,6 +1,7 @@
 """Tables and figures from the raw results. Nothing here contains a measured number.
 
     python -m benchmarks.report            # rewrites the figures, the CSV and the tables in README.md
+    python -m benchmarks.report --changes  # after a new evaluation: compares the predictions first, needs AG News
     python -m benchmarks.report --check    # fails if README.md does not match the raw results
 """
 from __future__ import annotations
@@ -38,9 +39,9 @@ def load(results: Path = RESULTS) -> dict:
     def read(path):
         return json.loads((results / path).read_text(encoding="utf-8"))
 
-    def predictions(name):
+    def column(name, key, kind):
         with (results / f"ag_news/{name}_predictions.csv").open(encoding="utf-8") as f:
-            return [int(r["prediction"]) for r in csv.DictReader(f)]
+            return [kind(r[key]) for r in csv.DictReader(f)]
 
     lines = (results / "m2/latency.jsonl").read_text(encoding="utf-8").splitlines()
     return {
@@ -49,7 +50,9 @@ def load(results: Path = RESULTS) -> dict:
         **{name: read(f"m2/{name}.json")["result"] for name in ("tokenization", "padding", "reference")},
         "environment": read("m2/environment.json"),
         "accuracy": {name: read(f"ag_news/{name}.json") for name in NAMES},
-        "predictions": {name: predictions(name) for name in NAMES},
+        "predictions": {name: column(name, "prediction", int) for name in NAMES},
+        "margins": {name: column(name, "margin", float) for name in NAMES},
+        "int8_error": read("onnx/int8_error.json"),
         "changes": read("ag_news/changes.json"),
         "parity": read("correctness/checkpoint_parity.json"),
     }
@@ -140,6 +143,30 @@ def padding_table(data: dict) -> str:
     return table(["Padding", "Share of padding", *(f"{NAMES[d['variant']]}, texts/s" for d in data["padding"]), "INT8 predictions that differ from single texts"], rows)
 
 
+def margins_table(data: dict) -> str:
+    """The margin is the distance between the two highest scores: how sure the model is."""
+    rows = []
+    for v in NAMES:
+        m = sorted(data["margins"][v])
+        rows.append([NAMES[v], *(f"{m[int(q * len(m))]:.2f}" for q in (0.05, 0.25, 0.5, 0.75)), f"{sum(x < 1 for x in m) / len(m):.1%}"])
+    return table(["Variant", "5% of texts below", "25% below", "Median", "75% below", "Texts with a margin under 1"], rows)
+
+
+def int8_error_table(data: dict) -> str:
+    return table(["What is rounded to 8 bits", "Mean change of the scores"], [
+        [name[0].upper() + name[1:], f"{value:.3f}"] for name, value in data["int8_error"]["mean_absolute_difference_from_fp32"].items()
+    ])
+
+
+def int8_layers_table(data: dict) -> str:
+    rows = [
+        [str(int(name.split(".")[2]) + 1), f"{r['largest']:.0f}", f"{r['median_of_99.9_percentile']:.1f}", f"{r['median_step']:.2f}",
+         f"{r['median_share_rounded_to_zero']:.0%}", f"{r['difference_if_only_these_are_rounded']:.3f}"]
+        for name, r in data["int8_error"]["inputs_of_the_second_feed_forward_layer"].items()
+    ]
+    return table(["Encoder layer", "Largest input", "99.9% of inputs below", "One INT8 step", "Inputs rounded to 0", "Mean change of the scores if only this input is rounded"], rows)
+
+
 def parity_table(data: dict) -> str:
     names = {"ag_news_bert": "BERT-base", "bert_tiny": "BERT-Tiny"}
     stages = {"embeddings": "Embeddings", "hidden": "Any encoder layer", "pooled": "Pooled output", "class": "Class logits",
@@ -180,6 +207,7 @@ def rejected_table(data: dict) -> str:
 TABLES = {
     "overview": overview_table, "latency": latency_table, "accuracy": accuracy_table, "classes": classes_table,
     "memory": memory_table, "padding": padding_table, "parity": parity_table,
+    "margins": margins_table, "int8_error": int8_error_table, "int8_layers": int8_layers_table,
     "ratios": ratios_table, "rejected": rejected_table,
 }
 
@@ -279,7 +307,7 @@ def draw(data: dict, out: Path) -> list[Path]:
         _style(ax, grid="x")
         bars = ax.barh(range(3), values, 0.6, color=[COLOURS[v] for v in MAIN])
         ax.bar_label(bars, [f"{x:.0f} {unit}" for x in values], fontsize=8.5, color=INK, padding=3)
-        ax.set_yticks(range(3), [NAMES[v] for v in MAIN])
+        ax.set_yticks(range(3), [NAMES[v] for v in MAIN] if ax is axes[0][0] else [""] * 3)  # same order in every panel
         ax.invert_yaxis()
         ax.margins(x=0.2)
         ax.set_title(title, fontsize=9.5, color=INK, loc="left")
@@ -292,7 +320,7 @@ def draw(data: dict, out: Path) -> list[Path]:
         ax.errorbar(100 * p, i - 0.13, xerr=100 * half, color=COLOURS[v], marker="o", markersize=7, capsize=3, elinewidth=1.5)
         ax.plot(100 * m["macro_f1"], i + 0.17, color=COLOURS[v], marker="D", markersize=6, markerfacecolor="white", linestyle="none")
         ax.annotate(f"{100 * p:.2f}%", (100 * p, i - 0.13), xytext=(0, 6), textcoords="offset points", ha="center", fontsize=8.5, color=INK)
-    ax.set_yticks(range(3), [NAMES[v] for v in MAIN])
+    ax.set_yticks(range(3), [""] * 3)
     ax.set_ylim(2.55, -0.6)
     ax.set_title("Accuracy and macro F1, %", fontsize=9.5, color=INK, loc="left")
     _save(fig, "What INT8 saves and what it costs", note + " ● accuracy on 7,600 texts with 95% interval, ◇ macro F1.", out / "size_memory_accuracy.png")
@@ -355,7 +383,12 @@ def write_changes(labels: list[int], results: Path = RESULTS) -> None:
 def main(argv=None) -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--check", action="store_true")
+    parser.add_argument("--changes", action="store_true")
     args = parser.parse_args(argv)
+    if args.changes:
+        from bert_pytorch.data.ag_news import load_test
+
+        write_changes(load_test()[1])
     pages = [ROOT / "README.md", ROOT / "docs/results/README.md", ROOT / "docs/correctness.md"]
     data = load()
     for page in pages:

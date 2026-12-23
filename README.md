@@ -1,155 +1,237 @@
-# BERT: Pre-training of Deep Bidirectional Transformers for Language Understanding
+# BERT: Implementation, Inference Optimization and INT8 Quantization
 
-Pytorch implementation of the paper [BERT: Pre-training of Deep Bidirectional Transformers for Language Understanding](https://arxiv.org/pdf/1810.04805) by Jacob Devlin, Ming-Wei Chang, Kenton Lee, Kristina Toutanova. This paper demonstrates that deep bidirectional Transformer encoders can be pre-trained on large unlabeled text corpora using simple self-supervised objectives and then fine-tuned with minimal task-specific parameters to deliver state-of-the-art performance across a wide range of language understanding benchmarks. It introduces two novel pre-training tasks—Masked Language Modeling, which randomly masks tokens and predicts them based on both left and right context, and Next Sentence Prediction, which learns inter-sentence relationships—and shows that adding a lightweight output layer is sufficient to achieve breakthrough results on GLUE, SQuAD, and MultiNLI.
+[![CI](https://github.com/eunsolch/BERT-pytorch/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/eunsolch/BERT-pytorch/actions/workflows/ci.yml?query=branch%3Amain)
 
-## Pre-training and Fine-tuning Pipeline
-![figure1](assets/figure1.png)
-### 🔹 Pre-training (left panel)
-- **Input Construction**  
-  - Concatenate two segments (Sentence A and Sentence B).  
-  - Add special tokens: `[CLS]` at the front, `[SEP]` between segments and at the end.  
-- **Masked Language Modeling (MLM)**  
-  - Randomly mask a subset of tokens (e.g. `Tₙ`, `T′ₘ`).  
-  - Model predicts the original tokens using bidirectional context.  
-- **Next Sentence Prediction (NSP)**  
-  - Use the `[CLS]` token representation to classify whether Sentence B follows Sentence A.  
+BERT in PyTorch, checked against Hugging Face at every stage, exported to ONNX, quantized to INT8, and measured on a laptop CPU. The question behind it: **what does INT8 really gain on this processor, and what does it cost?**
 
----
+This is a learning and engineering project. The classifier's weights are a [public checkpoint](#credits) that was pretrained and fine-tuned by others. This project did not train them.
 
-### 🔹 Fine-tuning (right panel)
-- **Task-specific Inputs**  
-  - Use same format: `[CLS]` + sequence(s) + `[SEP]`.  
-- **Output Heads**  
-  - **Classification tasks** (e.g. MNLI, NER):  
-    - Apply a small feed-forward layer on the final `[CLS]` hidden state.  
-  - **Span-prediction tasks** (e.g. SQuAD):  
-    - Use two token-level classifiers to predict start and end positions.  
-- **Parameter Updates**  
-  - Fine-tune all pre-trained Transformer weights end-to-end along with the lightweight task heads.
+## Results at a glance
 
-## Input Representation
-![figure2](assets/figure2.png)
-- **Token Embeddings**  
-  Learnable vectors for each vocabulary piece (e.g. `[CLS]`, “my”, “dog”, “##ing”, `[SEP]`).
+BERT-base news classifier on an Apple M2 with 8 GB, CPU only, 4 threads. Accuracy on all 7,600 test texts of AG News.
 
-- **Segment Embeddings**  
-  Two learnable vectors indicating Sentence A vs. Sentence B.  
-  - Tokens in the first segment (up to the first `[SEP]`) use the “A” vector.  
-  - Tokens in the second segment use the “B” vector.
+<!-- overview -->
+| Variant | One text of 64 tokens | Texts per second, batch 8 of 128 tokens | Model file | Process memory | Accuracy | Macro F1 |
+| --- | --- | --- | --- | --- | --- | --- |
+| PyTorch FP32 | 27.1 ms | 37 | 438 MB | 621 MB | 94.78% | 0.9478 |
+| ONNX Runtime FP32 | 33.9 ms | 15 | 438 MB | 635 MB | 94.78% | 0.9478 |
+| ONNX Runtime INT8 | 12.6 ms | 42 | 110 MB | 189 MB | 93.95% | 0.9394 |
+<!-- end -->
 
-- **Position Embeddings**  
-  Learnable vectors encoding each token’s position in the sequence.
+Latency is the median of 60 samples. Process memory is read after one text of 128 tokens.
 
-> **Final Input:** For each token, BERT adds together its token, segment, and position embeddings to form the input to the Transformer layers.
+- **Against the same model in ONNX Runtime, INT8 is 2.5 to 2.9 times faster** in all 12 combinations of batch size and length. This is the effect of quantization alone.
+- **Against plain PyTorch, the gain depends on the input:** 3.0 times for one text of 32 tokens, only 1.1 times for eight texts of 256. INT8 was faster in every round in 10 of the 12 combinations. In the other two, one round of six went the other way.
+- **Exporting to ONNX without quantizing does not pay here.** ONNX Runtime FP32 is slower than PyTorch in 11 of 12 combinations, by up to 2.5 times.
+- **The model file is 4.0 times smaller, and the process needs 3.3 times less memory.**
+- **The price is 63 more wrong answers in 7,600:** 0.83 percentage points, with a 95% interval from 0.49 to 1.17. The target set beforehand was at most 1.0. The measured value meets it, but the interval does not rule out a larger loss.
+- **INT8 is also less sure of its answers.** The distance between its two highest scores is only half as large. [Two of the 74 linear layers](#where-the-loss-comes-from) cause almost all of this.
 
-## Model Variants
+All tables here are generated from the [raw data](docs/results), and [a test](tests/test_results.py) recomputes them and the numbers in this text.
 
-- **BERTBASE**  
-  - Layers (L): 12  
-  - Hidden size (H): 768  
-  - Attention heads (A): 12  
-  - Total parameters: 110 M
+## How it works
 
-## Configuration
-```python
-class BERTConfig:
-    def __init__(self):
-        self.vocab_size = 30522              # BERT-base vocab size
-        self.d_model = 768                   # hidden size
-        self.num_attention_heads = 12        # number of attention heads
-        self.num_hidden_layers = 12          # number of encoder layers
-        self.max_position_embeddings = 512   # maximum sequence length
-        self.num_segments = 2                # sentence segment types (A, B)
-        self.hidden_dropout_prob = 0.1       # dropout probability
-        self.intermediate_size = 3072        # feed-forward inner layer size
-        self.learning_rate = 5e-5            # optimizer learning rate
-        self.weight_decay = 0.01             # weight decay for Adam
-        self.eps = 1e-6                      # Adam epsilon
-        self.batch_size = 32                 # training batch size
-        self.max_epochs = 47                 # total training epochs
-        self.warmup_steps = 10000            # learning rate warmup steps
-```
-## Pre-training Performance
-After 47 epochs of joint Masked Language Modeling (MLM) and Next Sentence Prediction (NSP)
-![figure3](assets/figure3.png)
-- **MLM Loss:** 4.16  
-- **NSP Loss:** 0.69  
-- **MLM Accuracy:** 35.7%  
-- **NSP Accuracy:** 50.6%  
-- **MLM Perplexity:** 63.8
-  
-## MLM Prediction
-```python
-original = "Water freezes at " + "[MASK]" + " degrees Celsius."
-predicted = "two"
-reconstructed = "[CLS] water freezes at " + predicted + " degrees celsius . [SEP]"
+```mermaid
+flowchart TB
+    weights["Public BERT weights<br/>pinned by revision and SHA-256"]
+    weights --> load["interop.py: rename each key<br/>a missing, unknown or misshapen key is an error"]
+    load --> model["model.py: BERT in PyTorch, FP32"]
+    model --> parity["Compared with Hugging Face<br/>at every stage"]
+    model --> fp32["export.py: ONNX, FP32<br/>any batch size and length"]
+    fp32 --> int8["quantize.py: ONNX, INT8<br/>linear layers and embeddings"]
+    model --> measure["Same texts, same tokens, same thread count:<br/>accuracy, latency, memory"]
+    fp32 --> measure
+    int8 --> measure
 ```
 
-## NSP Prediction
-```python
-Sentence A: She went to the store.
-Sentence B: She bought some milk.
-Predicted NSP Label: NotNext
+**The model.** [`model.py`](src/bert_pytorch/model.py) contains the whole network: embeddings, attention, feed-forward layers, pooler, and heads for masked language modelling (MLM), next sentence prediction (NSP) and classification. Every token attends to every other token on both sides, and a mask hides only the padding.
+
+**INT8.** Dynamic quantization stores each weight matrix in 8 bits with a single scale. The inputs of each linear layer are converted while the model runs, using the range of the current batch. No calibration data is needed.
+
+**INT8 is not everywhere.** All 74 linear products and the 3 embedding tables are stored in 8 bits, and [a check](docs/results/onnx/operators.json) confirms that no linear product stays in FP32. The 24 products inside attention, softmax, GELU and LayerNorm still run in FP32. In one profiled run of 128 tokens the integer products took 66% of the time, so about a third of the run cannot gain from INT8.
+
+## Correctness
+
+| Check | Result |
+|---|---|
+| Random tiny models against Hugging Face, every stage, with and without padding | Within 1e-10 in float64 and 1e-5 in float32 |
+| Real BERT-base weights, every encoder layer, up to 512 tokens | Largest difference 6.0e-05, limit 1e-04 |
+| Real BERT-base weights, class logits | Largest difference 6.5e-06, limit 1e-04 |
+| Real BERT-Tiny weights, MLM and NSP logits | Largest differences 5.1e-05 and 1.4e-06, limits 2e-04 and 1e-04 |
+| ONNX FP32 against PyTorch on AG News | All 7,600 predictions identical |
+| Known mistakes: wrong LayerNorm eps, ReLU, approximate GELU, no padding mask, doubled MLM bias | Each one fails the comparison, as it should |
+
+The limits were written down before the first comparison and were not changed. Details: [docs/correctness.md](docs/correctness.md).
+
+## Speed
+
+Median / 95th percentile in ms. A ratio above 1 means that INT8 is faster.
+
+<!-- latency -->
+| Batch | Tokens | PyTorch FP32 | ONNX Runtime FP32 | ONNX Runtime INT8 | INT8 against ONNX FP32 | INT8 against PyTorch |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | 32 | 20.4 / 20.9 | 18.1 / 18.5 | 6.8 / 7.4 | 2.67x | 3.01x |
+| 1 | 64 | 27.1 / 27.3 | 33.9 / 34.3 | 12.6 / 12.6 | 2.70x | 2.16x |
+| 1 | 128 | 37.6 / 37.7 | 65.8 / 66.0 | 24.9 / 25.0 | 2.65x | 1.51x |
+| 1 | 256 | 62.0 / 62.5 | 133.5 / 140.3 | 53.7 / 76.8 | 2.49x | 1.16x (no clear difference) |
+| 4 | 32 | 37.6 / 37.8 | 64.5 / 64.7 | 23.5 / 23.6 | 2.74x | 1.60x |
+| 4 | 64 | 59.6 / 59.9 | 126.6 / 128.9 | 46.3 / 46.5 | 2.73x | 1.29x |
+| 4 | 128 | 115.5 / 116.0 | 260.4 / 267.3 | 96.6 / 96.9 | 2.70x | 1.20x |
+| 4 | 256 | 235.0 / 239.0 | 572.7 / 596.8 | 209.7 / 211.9 | 2.74x | 1.13x |
+| 8 | 32 | 58.2 / 58.5 | 126.4 / 128.5 | 46.1 / 46.3 | 2.74x | 1.26x |
+| 8 | 64 | 111.0 / 111.3 | 251.3 / 260.3 | 92.3 / 127.3 | 2.73x | 1.20x (no clear difference) |
+| 8 | 128 | 215.5 / 219.1 | 550.4 / 569.1 | 189.2 / 199.3 | 2.90x | 1.14x |
+| 8 | 256 | 478.2 / 479.1 | 1209.0 / 1244.4 | 428.0 / 432.5 | 2.82x | 1.11x |
+<!-- end -->
+
+![Median latency by sequence length for batch sizes 1, 4 and 8. INT8 is lowest everywhere, PyTorch is second except at one text of 32 tokens, and ONNX Runtime FP32 rises most steeply.](docs/results/m2/latency.png)
+
+**Why the lead over PyTorch shrinks.** INT8 processes 4,700 to 5,550 tokens per second whatever the input. PyTorch goes from 1,570 with one short text to 4,750 with large batches. On a Mac, PyTorch hands its matrix products to Apple's Accelerate library, which ONNX Runtime does not use. The likely reason is that this library only pays off with large matrices; this project did not measure inside it.
+
+**"No clear difference"** is a rule set before measuring: "faster" needs a ratio above 1 in all six rounds. In round 4 the first two INT8 measurements were 37 to 38% slower than in the other rounds. The recorded conditions show no reason, so they stay in the results.
+
+**A fair opponent.** The PyTorch model here is as fast as Hugging Face's: 27.0 ms against 26.8 ms for one text of 64 tokens, and 216 ms against 208 ms for eight of 128.
+
+**Padding matters as much as INT8.** For real news texts in batches of 8, INT8 handled 41 texts per second when everything was padded to 128 tokens, as this project's first version did. Padding only to the longest text gave 69, and sorting by length first gave 102.
+
+How the measurements were made, with all rules fixed beforehand: [docs/benchmark.md](docs/benchmark.md). All results, including memory and the spread between rounds: [docs/results](docs/results).
+
+## Accuracy
+
+![Confusion matrices of PyTorch FP32 and ONNX Runtime INT8. INT8 puts more texts into the class World.](docs/results/m2/confusion.png)
+
+INT8 changes 191 of 7,600 predictions: 119 right answers become wrong, 56 wrong ones become right, and 16 stay wrong in another way. The errors move in one direction. INT8 assigns more texts to *World*, whose precision falls from 0.962 to 0.913 while its recall rises.
+
+Keeping the embeddings in FP32 did not help: that variant made 5 more errors and its file is 65% larger.
+
+### Where the loss comes from
+
+Accuracy alone hides part of the change. The median distance between the two highest scores falls from 6.10 to 3.01, so a confidence threshold chosen for the FP32 model does not fit the INT8 model.
+
+To find the reason, the INT8 arithmetic was [repeated in PyTorch](benchmarks/int8_error.py), with the rounding switched on for single parts:
+
+| Rounded to 8 bits | Mean change of the scores |
+|---|---|
+| Everything | 1.233 |
+| Only the weights of the linear layers | 0.068 |
+| Only the inputs of two linear layers | 1.159 |
+| Everything except the inputs of these two | 0.076 |
+
+The two are the second feed-forward layers of encoder layers 10 and 11. A few of their inputs are extremely large, up to 188 and 342, while 99.9% stay below about 4. One scale has to cover both, so its steps are coarse, and 93% of the inputs of these layers are rounded to 0. In the first eight encoder layers it is 15 to 27%. ONNX Runtime gives almost the same scores as this second calculation, so the loss belongs to the method and is not a fault of the file.
+
+The obvious next step is to leave these two layers in FP32. That was not done here: it would be a new variant, and it needs its own accuracy and speed measurements.
+
+## Which one to use
+
+| Situation on a Mac like this one | Choice |
+|---|---|
+| Short texts one at a time, or little memory | **INT8**, if about 1 point of accuracy is acceptable and no FP32 threshold is reused |
+| Large batches of long texts | **PyTorch FP32**. INT8 is only 1.1 times faster and less accurate |
+| Accuracy must not change | **PyTorch FP32** |
+| ONNX without quantization | Not for speed on this machine. Useful where PyTorch cannot be installed |
+
+## Install
+
+Python 3.11 or later. The model alone needs only PyTorch, NumPy and safetensors.
+
+```bash
+git clone https://github.com/eunsolch/BERT-pytorch.git
+cd BERT-pytorch
+pip install -e ".[data,onnx]"
+python -m bert_pytorch.models    # downloads the weights and writes three ONNX files, about 1.2 GB in total
 ```
 
-## Fine-tuning Performance
-- **Test Accuracy:** 0.9317
-![figure4](assets/figure4.png)
+## Example
 
-## Parameters
+```python
+from bert_pytorch import hub
+from bert_pytorch.models import load_classifier
+from bert_pytorch.text import TextEncoder, collate
 
-- **vocab_size** : int  
-  Size of the BERT vocabulary (number of distinct wordpiece tokens, typically 30 522 for BERT-Base).
+encode = TextEncoder(hub.fetch(hub.AG_NEWS_BERT) / "tokenizer.json")
+texts = ["The home team won the final after extra time.", "The chip maker presented a faster memory for data centres."]
+batch = collate([encode(text, max_length=128) for text in texts])
 
-- **d_model** : int  
-  Dimensionality of all token, position, and segment embeddings, and hidden representations (768 for BERT-Base).
+for name in ("onnx-fp32", "onnx-int8"):
+    classify = load_classifier(name, threads=4)
+    print(name, [classify.labels[scores.argmax()] for scores in classify(*batch)])
+# onnx-fp32 ['Sports', 'Sci/Tech']
+# onnx-int8 ['World', 'Sci/Tech']
+```
 
-- **num_attention_heads** : int  
-  Number of parallel attention heads in each multi-head self-attention block (12 for BERT-Base).
+The first answer of INT8 is wrong. This sentence was made up for the example, and its result led to the analysis [above](#where-the-loss-comes-from).
 
-- **num_hidden_layers** : int  
-  Number of stacked Transformer encoder layers (12 for BERT-Base).
+The PyTorch model takes the same weights:
 
-- **intermediate_size** : int  
-  Inner dimensionality of the position-wise feed-forward network in each encoder block (3072 for BERT-Base).
+```python
+import torch
+from bert_pytorch import hub
+from bert_pytorch.interop import load_checkpoint
+from bert_pytorch.model import BertForSequenceClassification
 
-- **max_position_embeddings** : int  
-  Maximum sequence length supported by the model (e.g., 512).
+model = load_checkpoint(BertForSequenceClassification, hub.fetch(hub.AG_NEWS_BERT))
+with torch.inference_mode():
+    logits = model(torch.tensor([[101, 7592, 2088, 102]]))
+print(tuple(logits.shape))
+# (1, 4)
+```
 
-- **num_segments** : int  
-  Number of token-type (segment) embeddings (2 for Sentence A vs. Sentence B).
+## Reproduce
 
-- **hidden_dropout_prob** : float between 0 and 1  
-  Dropout probability applied after embeddings, attention weights, and feed-forward activations (0.1 for BERT-Base).
+```bash
+pip install -c constraints.txt -e ".[data,onnx,reference,bench,test]"    # the versions used here, Python 3.12 or later
 
-- **learning_rate** : float  
-  Initial learning rate for the optimizer (e.g., 5e-5).
+pytest                   # no downloads
+pytest tests/external    # real checkpoints, about 460 MB
 
-- **weight_decay** : float  
-  Weight decay (L2 regularization) coefficient used by AdamW (e.g., 0.01).
+for backend in pytorch onnx-fp32 onnx-int8 onnx-int8-linear; do
+  python -m bert_pytorch.evaluate --backend $backend --out docs/results/ag_news
+done
 
-- **eps** : float  
-  Epsilon value for the Adam optimizer to improve numerical stability (e.g., 1e-6).
+python -m benchmarks.run --out docs/results/m2        # Mac only: mains power, other programs closed; continues if interrupted
+python -m benchmarks.memory --out docs/results/m2
+for name in tokenization reference padding; do python -m benchmarks.extras $name --out docs/results/m2; done
+python -m bert_pytorch.models --inspect docs/results/onnx/operators.json
+python -m benchmarks.int8_error --out docs/results/onnx
+python -m benchmarks.report --changes                 # tables and figures from the raw data
+```
 
-- **batch_size** : int  
-  Number of training examples per batch (e.g., 32).
+`benchmarks.run` continues existing results. To measure from the start, give it an empty folder.
 
-- **max_epochs** : int  
-  Total number of training epochs (e.g., 47).
+## Training code
 
-- **warmup_steps** : int  
-  Number of learning-rate warmup steps before linear decay begins (e.g., 10,000).
+The repository also contains MLM and NSP data preparation and a training loop: sentence pairs from real neighbouring sentences, masking by BERT's 80/10/10 rule, validation, and checkpoints that resume exactly. **It is tested as software only.** `python -m bert_pytorch.training` runs it on a tiny made-up corpus in well under a minute. No BERT was pretrained with it, and it makes no claim about language understanding.
 
-## Differences from "Attention Is All You Need"
-This project implements the **BERT** model, which builds upon the original **Transformer encoder architecture** introduced in *"Attention Is All You Need"* (Vaswani et al., 2017), 
+## Structure
 
-### Architecture Differences
-- **Encoder-only Model**
-- **No Causal Masking**
-- **Segment Embeddings**
+```
+src/bert_pytorch/   model, weight loading, data, training, evaluation, ONNX export, quantization
+benchmarks/         latency, memory, side experiments, and the report made from them
+tests/              offline tests; tests/external needs downloads
+docs/               audit, correctness, measuring protocol, results, history
+tools/              runs the original code to document its defects
+```
 
-### Pretraining Objectives
-- **Masked Language Modeling (MLM)**
-  - BERT randomly masks input tokens and learns to predict them, enabling **bidirectional context learning**.
-- **Next Sentence Prediction (NSP)**
-  - BERT learns sentence relationships by predicting whether a second sentence follows the first in the original text.
+[CI](.github/workflows/ci.yml) runs the offline tests on Linux and on Apple Silicon, including parity with Hugging Face, ONNX export and INT8. It never checks speed.
+
+## Limits
+
+- **One laptop, one model, one dataset.** Other processors have other kernels, and the order of the three variants can change. No server CPU, phone or accelerator was tested.
+- **INT8 predictions can depend on neighbours.** The input range is taken from the whole batch. With batches of 8, 6 to 8 of 504 predictions differed from those for single texts. The accuracy above is for single texts.
+- **INT8 was not tuned.** Its settings were chosen before any accuracy was measured. The checkpoint was trained on all training texts, so no clean data was left to compare settings with.
+- **The checkpoint is a recent upload by a single account.** Its author reports 7,200 correct answers; this project counted 7,203 with its own code.
+- **Not included:** named entity recognition, question answering, pretraining results, a GPU version, and the model files themselves.
+
+## Where this started
+
+The first version of this repository was a notebook with a training run on Colab. An [audit](docs/audit.md) of it confirmed, among other things, random next-sentence labels, no padding mask, ReLU instead of GELU, and a doubled bias. Its encoder arithmetic was right and is still the core of the model. The old numbers, including a test accuracy of 93.17%, are kept in [docs/history.md](docs/history.md). They come from another model and cannot be compared with the ones above.
+
+## Credits
+
+- **BERT:** Devlin, Chang, Lee and Toutanova, [BERT: Pre-training of Deep Bidirectional Transformers for Language Understanding](https://arxiv.org/abs/1810.04805). NSP pairs follow the algorithm of [Google's code](https://github.com/google-research/bert).
+- **Classifier weights:** [`finetunes/multiberts-seed_0-ag_news`](https://huggingface.co/finetunes/multiberts-seed_0-ag_news), Apache-2.0, fine-tuned from [MultiBERTs](https://arxiv.org/abs/2106.16163) by Sellam et al.
+- **BERT-Tiny:** [`google/bert_uncased_L-2_H-128_A-2`](https://huggingface.co/google/bert_uncased_L-2_H-128_A-2), Apache-2.0, from [Turc et al.](https://arxiv.org/abs/1908.08962)
+- **Data:** [AG News](https://huggingface.co/datasets/fancyzhx/ag_news) in the version of [Zhang, Zhao and LeCun](https://arxiv.org/abs/1509.01626), and [WikiText](https://huggingface.co/datasets/Salesforce/wikitext) by [Merity et al.](https://arxiv.org/abs/1609.07843) No dataset text is stored here.
+- **Reference and runtime:** Hugging Face [Transformers](https://github.com/huggingface/transformers) and [ONNX Runtime](https://github.com/microsoft/onnxruntime).
+
+The code is under the [MIT License](LICENSE).

@@ -1,0 +1,17 @@
+{
+  "figures": [
+    "latency.png",
+    "throughput.png",
+    "size_memory_accuracy.png",
+    "confusion.png"
+  ],
+  "drawn_from": {
+    "m2/latency.jsonl": "cd657e8294576820f33a56487c6a1c311c14d65466302c5e24aa8cdd9f716338",
+    "m2/memory.json": "d4bf2276d1ee0d70f0e03e224756fb78e8204f498d7ff42d83fa2e4e09e51e88",
+    "m2/environment.json": "27a5fbd04f8be1a00ebaa98bc1d07a31a9842af341b2fab7b66c9494f461bf10",
+    "ag_news/pytorch.json": "1283cc14866008fa124b01ec4c845063e5443b043048030e2577679742517aef",
+    "ag_news/onnx-fp32.json": "73afd8660d008f0de089437d6baa40d75f51750c5db625ea7c4af2e022a5b677",
+    "ag_news/onnx-int8.json": "4ff0fd4b9726341bfeffc2fec15a1cd6dbb66c2257fc989d511972168907d68b",
+    "ag_news/onnx-int8-linear.json": "4fdd6d5c0634acf3cb858ce3f489d9ec42e379cf6fa9889b02029b2d6ba5d452"
+  }
+}
