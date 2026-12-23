@@ -1,0 +1,1227 @@
+{
+  "onnx-int8-mixed": {
+    "bytes": 124107839,
+    "sha256": "2e03325d31168b68e6aa17b5b3ac02407ffee85b2c3297b0959fbae792c73157",
+    "operators": {
+      "Add": 100,
+      "Cast": 73,
+      "Concat": 2,
+      "DequantizeLinear": 3,
+      "Div": 12,
+      "DynamicQuantizeLinear": 48,
+      "Gather": 4,
+      "Gelu": 12,
+      "LayerNormalization": 25,
+      "MatMul": 26,
+      "MatMulInteger": 72,
+      "Mul": 144,
+      "Range": 1,
+      "Reshape": 48,
+      "Shape": 2,
+      "Softmax": 12,
+      "Squeeze": 1,
+      "Tanh": 1,
+      "Transpose": 48,
+      "Unsqueeze": 2,
+      "Where": 12
+    },
+    "weight_bytes": {
+      "float32": 19363140,
+      "int64": 64,
+      "uint8": 23835651,
+      "int8": 80809032
+    },
+    "float_products_with_constant_weight": 2,
+    "quantized_embeddings": 3,
+    "linear_weight_types": [
+      "int8"
+    ],
+    "embedding_types": [
+      "uint8"
+    ],
+    "executed": {
+      "DynamicQuantizeMatMul": {
+        "nodes": 36,
+        "time_share": 0.4152944811972226
+      },
+      "MatMulIntegerToFloat": {
+        "nodes": 36,
+        "time_share": 0.157176461684966
+      },
+      "MatMul": {
+        "nodes": 14,
+        "time_share": 0.14299318269248962
+      },
+      "SkipLayerNormalization": {
+        "nodes": 24,
+        "time_share": 0.09696847389431597
+      },
+      "Gelu": {
+        "nodes": 12,
+        "time_share": 0.05404655445332257
+      },
+      "FusedMatMul": {
+        "nodes": 12,
+        "time_share": 0.03490007378584447
+      },
+      "Where": {
+        "nodes": 12,
+        "time_share": 0.03153241216646591
+      },
+      "Transpose": {
+        "nodes": 48,
+        "time_share": 0.027994475521388434
+      },
+      "Softmax": {
+        "nodes": 12,
+        "time_share": 0.01399408451947757
+      },
+      "DynamicQuantizeLinear": {
+        "nodes": 12,
+        "time_share": 0.007000195500955432
+      },
+      "Reshape": {
+        "nodes": 48,
+        "time_share": 0.006577661177924789
+      },
+      "LayerNormalization": {
+        "nodes": 1,
+        "time_share": 0.0041938108181399664
+      },
+      "Shape": {
+        "nodes": 2,
+        "time_share": 0.0018099604583551433
+      },
+      "Gather": {
+        "nodes": 4,
+        "time_share": 0.0017153632218557455
+      },
+      "DequantizeLinear": {
+        "nodes": 3,
+        "time_share": 0.001381119652891207
+      },
+      "Add": {
+        "nodes": 2,
+        "time_share": 0.0010090371893269091
+      },
+      "Concat": {
+        "nodes": 2,
+        "time_share": 0.0004288408054639364
+      },
+      "Unsqueeze": {
+        "nodes": 2,
+        "time_share": 0.0002837917094981932
+      },
+      "Cast": {
+        "nodes": 1,
+        "time_share": 0.00023333985003184775
+      },
+      "Range": {
+        "nodes": 1,
+        "time_share": 0.00017027502569891593
+      },
+      "Tanh": {
+        "nodes": 1,
+        "time_share": 0.00015135557839903637
+      },
+      "Squeeze": {
+        "nodes": 1,
+        "time_share": 0.00014504909596574318
+      }
+    },
+    "linear_layers": {
+      "bert.layers.0.attn.w_k": {
+        "node": "node_MatMul_46_quant",
+        "weight": "val_47_quantized",
+        "weight_type": "int8",
+        "weight_shape": [
+          768,
+          768
+        ],
+        "kernel": "MatMulIntegerToFloat",
+        "input_types": [
+          "float",
+          "int8",
+          "uint8"
+        ]
+      },
+      "bert.layers.0.attn.w_q": {
+        "node": "node_MatMul_38_quant",
+        "weight": "val_39_quantized",
+        "weight_type": "int8",
+        "weight_shape": [
+          768,
+          768
+        ],
+        "kernel": "MatMulIntegerToFloat",
+        "input_types": [
+          "float",
+          "int8",
+          "uint8"
+        ]
+      },
+      "bert.layers.0.attn.w_v": {
+        "node": "node_MatMul_54_quant",
+        "weight": "val_55_quantized",
+        "weight_type": "int8",
+        "weight_shape": [
+          768,
+          768
+        ],
+        "kernel": "MatMulIntegerToFloat",
+        "input_types": [
+          "float",
+          "int8",
+          "uint8"
+        ]
+      },
+      "bert.layers.0.attn.w_o": {
+        "node": "node_MatMul_70_quant",
+        "weight": "val_71_quantized",
+        "weight_type": "int8",
+        "weight_shape": [
+          768,
+          768
+        ],
+        "kernel": "DynamicQuantizeMatMul",
+        "input_types": [
+          "float",
+          "int8"
+        ]
+      },
+      "bert.layers.0.ffn.linear1": {
+        "node": "node_MatMul_72_quant",
+        "weight": "val_75_quantized",
+        "weight_type": "int8",
+        "weight_shape": [
+          768,
+          3072
+        ],
+        "kernel": "DynamicQuantizeMatMul",
+        "input_types": [
+          "float",
+          "int8"
+        ]
+      },
+      "bert.layers.0.ffn.linear2": {
+        "node": "node_MatMul_74_quant",
+        "weight": "val_77_quantized",
+        "weight_type": "int8",
+        "weight_shape": [
+          3072,
+          768
+        ],
+        "kernel": "DynamicQuantizeMatMul",
+        "input_types": [
+          "float",
+          "int8"
+        ]
+      },
+      "bert.layers.1.attn.w_k": {
+        "node": "node_MatMul_84_quant",
+        "weight": "val_89_quantized",
+        "weight_type": "int8",
+        "weight_shape": [
+          768,
+          768
+        ],
+        "kernel": "MatMulIntegerToFloat",
+        "input_types": [
+          "float",
+          "int8",
+          "uint8"
+        ]
+      },
+      "bert.layers.1.attn.w_q": {
+        "node": "node_MatMul_76_quant",
+        "weight": "val_81_quantized",
+        "weight_type": "int8",
+        "weight_shape": [
+          768,
+          768
+        ],
+        "kernel": "MatMulIntegerToFloat",
+        "input_types": [
+          "float",
+          "int8",
+          "uint8"
+        ]
+      },
+      "bert.layers.1.attn.w_v": {
+        "node": "node_MatMul_92_quant",
+        "weight": "val_97_quantized",
+        "weight_type": "int8",
+        "weight_shape": [
+          768,
+          768
+        ],
+        "kernel": "MatMulIntegerToFloat",
+        "input_types": [
+          "float",
+          "int8",
+          "uint8"
+        ]
+      },
+      "bert.layers.1.attn.w_o": {
+        "node": "node_MatMul_106_quant",
+        "weight": "val_111_quantized",
+        "weight_type": "int8",
+        "weight_shape": [
+          768,
+          768
+        ],
+        "kernel": "DynamicQuantizeMatMul",
+        "input_types": [
+          "float",
+          "int8"
+        ]
+      },
+      "bert.layers.1.ffn.linear1": {
+        "node": "node_MatMul_108_quant",
+        "weight": "val_115_quantized",
+        "weight_type": "int8",
+        "weight_shape": [
+          768,
+          3072
+        ],
+        "kernel": "DynamicQuantizeMatMul",
+        "input_types": [
+          "float",
+          "int8"
+        ]
+      },
+      "bert.layers.1.ffn.linear2": {
+        "node": "node_MatMul_110_quant",
+        "weight": "val_117_quantized",
+        "weight_type": "int8",
+        "weight_shape": [
+          3072,
+          768
+        ],
+        "kernel": "DynamicQuantizeMatMul",
+        "input_types": [
+          "float",
+          "int8"
+        ]
+      },
+      "bert.layers.2.attn.w_k": {
+        "node": "node_MatMul_120_quant",
+        "weight": "val_129_quantized",
+        "weight_type": "int8",
+        "weight_shape": [
+          768,
+          768
+        ],
+        "kernel": "MatMulIntegerToFloat",
+        "input_types": [
+          "float",
+          "int8",
+          "uint8"
+        ]
+      },
+      "bert.layers.2.attn.w_q": {
+        "node": "node_MatMul_112_quant",
+        "weight": "val_121_quantized",
+        "weight_type": "int8",
+        "weight_shape": [
+          768,
+          768
+        ],
+        "kernel": "MatMulIntegerToFloat",
+        "input_types": [
+          "float",
+          "int8",
+          "uint8"
+        ]
+      },
+      "bert.layers.2.attn.w_v": {
+        "node": "node_MatMul_128_quant",
+        "weight": "val_137_quantized",
+        "weight_type": "int8",
+        "weight_shape": [
+          768,
+          768
+        ],
+        "kernel": "MatMulIntegerToFloat",
+        "input_types": [
+          "float",
+          "int8",
+          "uint8"
+        ]
+      },
+      "bert.layers.2.attn.w_o": {
+        "node": "node_MatMul_142_quant",
+        "weight": "val_151_quantized",
+        "weight_type": "int8",
+        "weight_shape": [
+          768,
+          768
+        ],
+        "kernel": "DynamicQuantizeMatMul",
+        "input_types": [
+          "float",
+          "int8"
+        ]
+      },
+      "bert.layers.2.ffn.linear1": {
+        "node": "node_MatMul_144_quant",
+        "weight": "val_155_quantized",
+        "weight_type": "int8",
+        "weight_shape": [
+          768,
+          3072
+        ],
+        "kernel": "DynamicQuantizeMatMul",
+        "input_types": [
+          "float",
+          "int8"
+        ]
+      },
+      "bert.layers.2.ffn.linear2": {
+        "node": "node_MatMul_146_quant",
+        "weight": "val_157_quantized",
+        "weight_type": "int8",
+        "weight_shape": [
+          3072,
+          768
+        ],
+        "kernel": "DynamicQuantizeMatMul",
+        "input_types": [
+          "float",
+          "int8"
+        ]
+      },
+      "bert.layers.3.attn.w_k": {
+        "node": "node_MatMul_156_quant",
+        "weight": "val_169_quantized",
+        "weight_type": "int8",
+        "weight_shape": [
+          768,
+          768
+        ],
+        "kernel": "MatMulIntegerToFloat",
+        "input_types": [
+          "float",
+          "int8",
+          "uint8"
+        ]
+      },
+      "bert.layers.3.attn.w_q": {
+        "node": "node_MatMul_148_quant",
+        "weight": "val_161_quantized",
+        "weight_type": "int8",
+        "weight_shape": [
+          768,
+          768
+        ],
+        "kernel": "MatMulIntegerToFloat",
+        "input_types": [
+          "float",
+          "int8",
+          "uint8"
+        ]
+      },
+      "bert.layers.3.attn.w_v": {
+        "node": "node_MatMul_164_quant",
+        "weight": "val_177_quantized",
+        "weight_type": "int8",
+        "weight_shape": [
+          768,
+          768
+        ],
+        "kernel": "MatMulIntegerToFloat",
+        "input_types": [
+          "float",
+          "int8",
+          "uint8"
+        ]
+      },
+      "bert.layers.3.attn.w_o": {
+        "node": "node_MatMul_178_quant",
+        "weight": "val_191_quantized",
+        "weight_type": "int8",
+        "weight_shape": [
+          768,
+          768
+        ],
+        "kernel": "DynamicQuantizeMatMul",
+        "input_types": [
+          "float",
+          "int8"
+        ]
+      },
+      "bert.layers.3.ffn.linear1": {
+        "node": "node_MatMul_180_quant",
+        "weight": "val_195_quantized",
+        "weight_type": "int8",
+        "weight_shape": [
+          768,
+          3072
+        ],
+        "kernel": "DynamicQuantizeMatMul",
+        "input_types": [
+          "float",
+          "int8"
+        ]
+      },
+      "bert.layers.3.ffn.linear2": {
+        "node": "node_MatMul_182_quant",
+        "weight": "val_197_quantized",
+        "weight_type": "int8",
+        "weight_shape": [
+          3072,
+          768
+        ],
+        "kernel": "DynamicQuantizeMatMul",
+        "input_types": [
+          "float",
+          "int8"
+        ]
+      },
+      "bert.layers.4.attn.w_k": {
+        "node": "node_MatMul_192_quant",
+        "weight": "val_209_quantized",
+        "weight_type": "int8",
+        "weight_shape": [
+          768,
+          768
+        ],
+        "kernel": "MatMulIntegerToFloat",
+        "input_types": [
+          "float",
+          "int8",
+          "uint8"
+        ]
+      },
+      "bert.layers.4.attn.w_q": {
+        "node": "node_MatMul_184_quant",
+        "weight": "val_201_quantized",
+        "weight_type": "int8",
+        "weight_shape": [
+          768,
+          768
+        ],
+        "kernel": "MatMulIntegerToFloat",
+        "input_types": [
+          "float",
+          "int8",
+          "uint8"
+        ]
+      },
+      "bert.layers.4.attn.w_v": {
+        "node": "node_MatMul_200_quant",
+        "weight": "val_217_quantized",
+        "weight_type": "int8",
+        "weight_shape": [
+          768,
+          768
+        ],
+        "kernel": "MatMulIntegerToFloat",
+        "input_types": [
+          "float",
+          "int8",
+          "uint8"
+        ]
+      },
+      "bert.layers.4.attn.w_o": {
+        "node": "node_MatMul_214_quant",
+        "weight": "val_231_quantized",
+        "weight_type": "int8",
+        "weight_shape": [
+          768,
+          768
+        ],
+        "kernel": "DynamicQuantizeMatMul",
+        "input_types": [
+          "float",
+          "int8"
+        ]
+      },
+      "bert.layers.4.ffn.linear1": {
+        "node": "node_MatMul_216_quant",
+        "weight": "val_235_quantized",
+        "weight_type": "int8",
+        "weight_shape": [
+          768,
+          3072
+        ],
+        "kernel": "DynamicQuantizeMatMul",
+        "input_types": [
+          "float",
+          "int8"
+        ]
+      },
+      "bert.layers.4.ffn.linear2": {
+        "node": "node_MatMul_218_quant",
+        "weight": "val_237_quantized",
+        "weight_type": "int8",
+        "weight_shape": [
+          3072,
+          768
+        ],
+        "kernel": "DynamicQuantizeMatMul",
+        "input_types": [
+          "float",
+          "int8"
+        ]
+      },
+      "bert.layers.5.attn.w_k": {
+        "node": "node_MatMul_228_quant",
+        "weight": "val_249_quantized",
+        "weight_type": "int8",
+        "weight_shape": [
+          768,
+          768
+        ],
+        "kernel": "MatMulIntegerToFloat",
+        "input_types": [
+          "float",
+          "int8",
+          "uint8"
+        ]
+      },
+      "bert.layers.5.attn.w_q": {
+        "node": "node_MatMul_220_quant",
+        "weight": "val_241_quantized",
+        "weight_type": "int8",
+        "weight_shape": [
+          768,
+          768
+        ],
+        "kernel": "MatMulIntegerToFloat",
+        "input_types": [
+          "float",
+          "int8",
+          "uint8"
+        ]
+      },
+      "bert.layers.5.attn.w_v": {
+        "node": "node_MatMul_236_quant",
+        "weight": "val_257_quantized",
+        "weight_type": "int8",
+        "weight_shape": [
+          768,
+          768
+        ],
+        "kernel": "MatMulIntegerToFloat",
+        "input_types": [
+          "float",
+          "int8",
+          "uint8"
+        ]
+      },
+      "bert.layers.5.attn.w_o": {
+        "node": "node_MatMul_250_quant",
+        "weight": "val_271_quantized",
+        "weight_type": "int8",
+        "weight_shape": [
+          768,
+          768
+        ],
+        "kernel": "DynamicQuantizeMatMul",
+        "input_types": [
+          "float",
+          "int8"
+        ]
+      },
+      "bert.layers.5.ffn.linear1": {
+        "node": "node_MatMul_252_quant",
+        "weight": "val_275_quantized",
+        "weight_type": "int8",
+        "weight_shape": [
+          768,
+          3072
+        ],
+        "kernel": "DynamicQuantizeMatMul",
+        "input_types": [
+          "float",
+          "int8"
+        ]
+      },
+      "bert.layers.5.ffn.linear2": {
+        "node": "node_MatMul_254_quant",
+        "weight": "val_277_quantized",
+        "weight_type": "int8",
+        "weight_shape": [
+          3072,
+          768
+        ],
+        "kernel": "DynamicQuantizeMatMul",
+        "input_types": [
+          "float",
+          "int8"
+        ]
+      },
+      "bert.layers.6.attn.w_k": {
+        "node": "node_MatMul_264_quant",
+        "weight": "val_289_quantized",
+        "weight_type": "int8",
+        "weight_shape": [
+          768,
+          768
+        ],
+        "kernel": "MatMulIntegerToFloat",
+        "input_types": [
+          "float",
+          "int8",
+          "uint8"
+        ]
+      },
+      "bert.layers.6.attn.w_q": {
+        "node": "node_MatMul_256_quant",
+        "weight": "val_281_quantized",
+        "weight_type": "int8",
+        "weight_shape": [
+          768,
+          768
+        ],
+        "kernel": "MatMulIntegerToFloat",
+        "input_types": [
+          "float",
+          "int8",
+          "uint8"
+        ]
+      },
+      "bert.layers.6.attn.w_v": {
+        "node": "node_MatMul_272_quant",
+        "weight": "val_297_quantized",
+        "weight_type": "int8",
+        "weight_shape": [
+          768,
+          768
+        ],
+        "kernel": "MatMulIntegerToFloat",
+        "input_types": [
+          "float",
+          "int8",
+          "uint8"
+        ]
+      },
+      "bert.layers.6.attn.w_o": {
+        "node": "node_MatMul_286_quant",
+        "weight": "val_311_quantized",
+        "weight_type": "int8",
+        "weight_shape": [
+          768,
+          768
+        ],
+        "kernel": "DynamicQuantizeMatMul",
+        "input_types": [
+          "float",
+          "int8"
+        ]
+      },
+      "bert.layers.6.ffn.linear1": {
+        "node": "node_MatMul_288_quant",
+        "weight": "val_315_quantized",
+        "weight_type": "int8",
+        "weight_shape": [
+          768,
+          3072
+        ],
+        "kernel": "DynamicQuantizeMatMul",
+        "input_types": [
+          "float",
+          "int8"
+        ]
+      },
+      "bert.layers.6.ffn.linear2": {
+        "node": "node_MatMul_290_quant",
+        "weight": "val_317_quantized",
+        "weight_type": "int8",
+        "weight_shape": [
+          3072,
+          768
+        ],
+        "kernel": "DynamicQuantizeMatMul",
+        "input_types": [
+          "float",
+          "int8"
+        ]
+      },
+      "bert.layers.7.attn.w_k": {
+        "node": "node_MatMul_300_quant",
+        "weight": "val_329_quantized",
+        "weight_type": "int8",
+        "weight_shape": [
+          768,
+          768
+        ],
+        "kernel": "MatMulIntegerToFloat",
+        "input_types": [
+          "float",
+          "int8",
+          "uint8"
+        ]
+      },
+      "bert.layers.7.attn.w_q": {
+        "node": "node_MatMul_292_quant",
+        "weight": "val_321_quantized",
+        "weight_type": "int8",
+        "weight_shape": [
+          768,
+          768
+        ],
+        "kernel": "MatMulIntegerToFloat",
+        "input_types": [
+          "float",
+          "int8",
+          "uint8"
+        ]
+      },
+      "bert.layers.7.attn.w_v": {
+        "node": "node_MatMul_308_quant",
+        "weight": "val_337_quantized",
+        "weight_type": "int8",
+        "weight_shape": [
+          768,
+          768
+        ],
+        "kernel": "MatMulIntegerToFloat",
+        "input_types": [
+          "float",
+          "int8",
+          "uint8"
+        ]
+      },
+      "bert.layers.7.attn.w_o": {
+        "node": "node_MatMul_322_quant",
+        "weight": "val_351_quantized",
+        "weight_type": "int8",
+        "weight_shape": [
+          768,
+          768
+        ],
+        "kernel": "DynamicQuantizeMatMul",
+        "input_types": [
+          "float",
+          "int8"
+        ]
+      },
+      "bert.layers.7.ffn.linear1": {
+        "node": "node_MatMul_324_quant",
+        "weight": "val_355_quantized",
+        "weight_type": "int8",
+        "weight_shape": [
+          768,
+          3072
+        ],
+        "kernel": "DynamicQuantizeMatMul",
+        "input_types": [
+          "float",
+          "int8"
+        ]
+      },
+      "bert.layers.7.ffn.linear2": {
+        "node": "node_MatMul_326_quant",
+        "weight": "val_357_quantized",
+        "weight_type": "int8",
+        "weight_shape": [
+          3072,
+          768
+        ],
+        "kernel": "DynamicQuantizeMatMul",
+        "input_types": [
+          "float",
+          "int8"
+        ]
+      },
+      "bert.layers.8.attn.w_k": {
+        "node": "node_MatMul_336_quant",
+        "weight": "val_369_quantized",
+        "weight_type": "int8",
+        "weight_shape": [
+          768,
+          768
+        ],
+        "kernel": "MatMulIntegerToFloat",
+        "input_types": [
+          "float",
+          "int8",
+          "uint8"
+        ]
+      },
+      "bert.layers.8.attn.w_q": {
+        "node": "node_MatMul_328_quant",
+        "weight": "val_361_quantized",
+        "weight_type": "int8",
+        "weight_shape": [
+          768,
+          768
+        ],
+        "kernel": "MatMulIntegerToFloat",
+        "input_types": [
+          "float",
+          "int8",
+          "uint8"
+        ]
+      },
+      "bert.layers.8.attn.w_v": {
+        "node": "node_MatMul_344_quant",
+        "weight": "val_377_quantized",
+        "weight_type": "int8",
+        "weight_shape": [
+          768,
+          768
+        ],
+        "kernel": "MatMulIntegerToFloat",
+        "input_types": [
+          "float",
+          "int8",
+          "uint8"
+        ]
+      },
+      "bert.layers.8.attn.w_o": {
+        "node": "node_MatMul_358_quant",
+        "weight": "val_391_quantized",
+        "weight_type": "int8",
+        "weight_shape": [
+          768,
+          768
+        ],
+        "kernel": "DynamicQuantizeMatMul",
+        "input_types": [
+          "float",
+          "int8"
+        ]
+      },
+      "bert.layers.8.ffn.linear1": {
+        "node": "node_MatMul_360_quant",
+        "weight": "val_395_quantized",
+        "weight_type": "int8",
+        "weight_shape": [
+          768,
+          3072
+        ],
+        "kernel": "DynamicQuantizeMatMul",
+        "input_types": [
+          "float",
+          "int8"
+        ]
+      },
+      "bert.layers.8.ffn.linear2": {
+        "node": "node_MatMul_362_quant",
+        "weight": "val_397_quantized",
+        "weight_type": "int8",
+        "weight_shape": [
+          3072,
+          768
+        ],
+        "kernel": "DynamicQuantizeMatMul",
+        "input_types": [
+          "float",
+          "int8"
+        ]
+      },
+      "bert.layers.9.attn.w_k": {
+        "node": "node_MatMul_372_quant",
+        "weight": "val_409_quantized",
+        "weight_type": "int8",
+        "weight_shape": [
+          768,
+          768
+        ],
+        "kernel": "MatMulIntegerToFloat",
+        "input_types": [
+          "float",
+          "int8",
+          "uint8"
+        ]
+      },
+      "bert.layers.9.attn.w_q": {
+        "node": "node_MatMul_364_quant",
+        "weight": "val_401_quantized",
+        "weight_type": "int8",
+        "weight_shape": [
+          768,
+          768
+        ],
+        "kernel": "MatMulIntegerToFloat",
+        "input_types": [
+          "float",
+          "int8",
+          "uint8"
+        ]
+      },
+      "bert.layers.9.attn.w_v": {
+        "node": "node_MatMul_380_quant",
+        "weight": "val_417_quantized",
+        "weight_type": "int8",
+        "weight_shape": [
+          768,
+          768
+        ],
+        "kernel": "MatMulIntegerToFloat",
+        "input_types": [
+          "float",
+          "int8",
+          "uint8"
+        ]
+      },
+      "bert.layers.9.attn.w_o": {
+        "node": "node_MatMul_394_quant",
+        "weight": "val_431_quantized",
+        "weight_type": "int8",
+        "weight_shape": [
+          768,
+          768
+        ],
+        "kernel": "DynamicQuantizeMatMul",
+        "input_types": [
+          "float",
+          "int8"
+        ]
+      },
+      "bert.layers.9.ffn.linear1": {
+        "node": "node_MatMul_396_quant",
+        "weight": "val_435_quantized",
+        "weight_type": "int8",
+        "weight_shape": [
+          768,
+          3072
+        ],
+        "kernel": "DynamicQuantizeMatMul",
+        "input_types": [
+          "float",
+          "int8"
+        ]
+      },
+      "bert.layers.9.ffn.linear2": {
+        "node": "node_MatMul_398",
+        "weight": "val_437",
+        "weight_type": "float32",
+        "weight_shape": [
+          3072,
+          768
+        ],
+        "kernel": "MatMul",
+        "input_types": [
+          "float"
+        ]
+      },
+      "bert.layers.10.attn.w_k": {
+        "node": "node_MatMul_408_quant",
+        "weight": "val_449_quantized",
+        "weight_type": "int8",
+        "weight_shape": [
+          768,
+          768
+        ],
+        "kernel": "MatMulIntegerToFloat",
+        "input_types": [
+          "float",
+          "int8",
+          "uint8"
+        ]
+      },
+      "bert.layers.10.attn.w_q": {
+        "node": "node_MatMul_400_quant",
+        "weight": "val_441_quantized",
+        "weight_type": "int8",
+        "weight_shape": [
+          768,
+          768
+        ],
+        "kernel": "MatMulIntegerToFloat",
+        "input_types": [
+          "float",
+          "int8",
+          "uint8"
+        ]
+      },
+      "bert.layers.10.attn.w_v": {
+        "node": "node_MatMul_416_quant",
+        "weight": "val_457_quantized",
+        "weight_type": "int8",
+        "weight_shape": [
+          768,
+          768
+        ],
+        "kernel": "MatMulIntegerToFloat",
+        "input_types": [
+          "float",
+          "int8",
+          "uint8"
+        ]
+      },
+      "bert.layers.10.attn.w_o": {
+        "node": "node_MatMul_430_quant",
+        "weight": "val_471_quantized",
+        "weight_type": "int8",
+        "weight_shape": [
+          768,
+          768
+        ],
+        "kernel": "DynamicQuantizeMatMul",
+        "input_types": [
+          "float",
+          "int8"
+        ]
+      },
+      "bert.layers.10.ffn.linear1": {
+        "node": "node_MatMul_432_quant",
+        "weight": "val_475_quantized",
+        "weight_type": "int8",
+        "weight_shape": [
+          768,
+          3072
+        ],
+        "kernel": "DynamicQuantizeMatMul",
+        "input_types": [
+          "float",
+          "int8"
+        ]
+      },
+      "bert.layers.10.ffn.linear2": {
+        "node": "node_MatMul_434",
+        "weight": "val_477",
+        "weight_type": "float32",
+        "weight_shape": [
+          3072,
+          768
+        ],
+        "kernel": "MatMul",
+        "input_types": [
+          "float"
+        ]
+      },
+      "bert.layers.11.attn.w_k": {
+        "node": "node_MatMul_444_quant",
+        "weight": "val_489_quantized",
+        "weight_type": "int8",
+        "weight_shape": [
+          768,
+          768
+        ],
+        "kernel": "MatMulIntegerToFloat",
+        "input_types": [
+          "float",
+          "int8",
+          "uint8"
+        ]
+      },
+      "bert.layers.11.attn.w_q": {
+        "node": "node_MatMul_436_quant",
+        "weight": "val_481_quantized",
+        "weight_type": "int8",
+        "weight_shape": [
+          768,
+          768
+        ],
+        "kernel": "MatMulIntegerToFloat",
+        "input_types": [
+          "float",
+          "int8",
+          "uint8"
+        ]
+      },
+      "bert.layers.11.attn.w_v": {
+        "node": "node_MatMul_452_quant",
+        "weight": "val_497_quantized",
+        "weight_type": "int8",
+        "weight_shape": [
+          768,
+          768
+        ],
+        "kernel": "MatMulIntegerToFloat",
+        "input_types": [
+          "float",
+          "int8",
+          "uint8"
+        ]
+      },
+      "bert.layers.11.attn.w_o": {
+        "node": "node_MatMul_466_quant",
+        "weight": "val_511_quantized",
+        "weight_type": "int8",
+        "weight_shape": [
+          768,
+          768
+        ],
+        "kernel": "DynamicQuantizeMatMul",
+        "input_types": [
+          "float",
+          "int8"
+        ]
+      },
+      "bert.layers.11.ffn.linear1": {
+        "node": "node_MatMul_468_quant",
+        "weight": "val_515_quantized",
+        "weight_type": "int8",
+        "weight_shape": [
+          768,
+          3072
+        ],
+        "kernel": "DynamicQuantizeMatMul",
+        "input_types": [
+          "float",
+          "int8"
+        ]
+      },
+      "bert.layers.11.ffn.linear2": {
+        "node": "node_MatMul_470_quant",
+        "weight": "val_517_quantized",
+        "weight_type": "int8",
+        "weight_shape": [
+          3072,
+          768
+        ],
+        "kernel": "DynamicQuantizeMatMul",
+        "input_types": [
+          "float",
+          "int8"
+        ]
+      },
+      "bert.pooler.dense": {
+        "node": "node_linear_72_MatMul_quant",
+        "weight": "bert.pooler.dense.weight_Transposed_quantized",
+        "weight_type": "int8",
+        "weight_shape": [
+          768,
+          768
+        ],
+        "kernel": "DynamicQuantizeMatMul",
+        "input_types": [
+          "float",
+          "int8"
+        ]
+      },
+      "classifier": {
+        "node": "node_linear_73_MatMul_quant",
+        "weight": "classifier.weight_Transposed_quantized",
+        "weight_type": "int8",
+        "weight_shape": [
+          768,
+          4
+        ],
+        "kernel": "DynamicQuantizeMatMul",
+        "input_types": [
+          "float",
+          "int8"
+        ]
+      }
+    },
+    "against_int8": {
+      "sha256": "f9b941a43b0dd240cef1f512856f2df54aab3fc8def4fa724a1d4df20766507d",
+      "identical": 358,
+      "different": [],
+      "only_in_first": [
+        "val_437",
+        "val_477"
+      ],
+      "only_in_second": [
+        "val_437_quantized",
+        "val_437_scale",
+        "val_437_zero_point",
+        "val_477_quantized",
+        "val_477_scale",
+        "val_477_zero_point"
+      ]
+    },
+    "against_fp32": {
+      "sha256": "552128bf40fa020b7a4ceda4b36e63caa7711d5967ba47a7a0d7505f7f2919e1",
+      "different": [],
+      "float_weights_are_identical": true
+    }
+  }
+}

@@ -1,0 +1,90 @@
+{
+  "backend": "onnx-int8-mixed",
+  "dataset": {
+    "repo": "fancyzhx/ag_news",
+    "revision": "eb185aade064a813bc0b7f42de02595523103ca4",
+    "part": "test",
+    "texts": 7600
+  },
+  "checkpoint": {
+    "repo": "finetunes/multiberts-seed_0-ag_news",
+    "revision": "2330d2c6bb9cb4eca769f3063d63329cbf1793d1"
+  },
+  "model_file_sha256": "2e03325d31168b68e6aa17b5b3ac02407ffee85b2c3297b0959fbae792c73157",
+  "versions": {
+    "torch": "2.16.0",
+    "onnxruntime": "1.32.0",
+    "tokenizers": "0.23.3",
+    "numpy": "2.5.5"
+  },
+  "max_length": 128,
+  "batch_size": 1,
+  "threads": 4,
+  "seconds": 103.6,
+  "metrics": {
+    "correct": 7202,
+    "total": 7600,
+    "accuracy": 0.9476315789473684,
+    "macro_precision": 0.947986328761266,
+    "macro_recall": 0.9476315789473685,
+    "macro_f1": 0.9475922964795045,
+    "per_class": {
+      "World": {
+        "precision": 0.9574579831932774,
+        "recall": 0.9594736842105264,
+        "f1": 0.9584647739221872,
+        "support": 1900
+      },
+      "Sports": {
+        "precision": 0.9873817034700315,
+        "recall": 0.988421052631579,
+        "f1": 0.9879011046817465,
+        "support": 1900
+      },
+      "Business": {
+        "precision": 0.9415977961432507,
+        "recall": 0.8994736842105263,
+        "f1": 0.9200538358008075,
+        "support": 1900
+      },
+      "Sci/Tech": {
+        "precision": 0.9055078322385043,
+        "recall": 0.9431578947368421,
+        "f1": 0.9239494715132767,
+        "support": 1900
+      }
+    },
+    "confusion": [
+      [
+        1823,
+        11,
+        28,
+        38
+      ],
+      [
+        8,
+        1878,
+        10,
+        4
+      ],
+      [
+        42,
+        4,
+        1709,
+        145
+      ],
+      [
+        31,
+        9,
+        68,
+        1792
+      ]
+    ]
+  },
+  "tokens": {
+    "median": 50.0,
+    "p95": 79.0,
+    "max": 128,
+    "truncated": 51
+  }
+}
