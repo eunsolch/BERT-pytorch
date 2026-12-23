@@ -2,20 +2,15 @@
 import numpy as np
 import pytest
 
-tokenizers = pytest.importorskip("tokenizers", reason='needs the "data" extra')
+pytest.importorskip("tokenizers", reason='needs the "data" extra')
 
 from bert_pytorch.text import TextEncoder, collate  # noqa: E402
+from tests.inputs import save_tokenizer  # noqa: E402
 
 
 @pytest.fixture
 def encoder(tmp_path):
-    vocabulary = {w: i for i, w in enumerate(["[PAD]", "[UNK]", "[CLS]", "[SEP]", "a", "b", "c", "d"])}
-    t = tokenizers.Tokenizer(tokenizers.models.WordPiece(vocabulary, unk_token="[UNK]"))
-    t.pre_tokenizer = tokenizers.pre_tokenizers.Whitespace()
-    t.post_processor = tokenizers.processors.BertProcessing(("[SEP]", 3), ("[CLS]", 2))
-    t.enable_truncation(4)  # as in the real checkpoint, whose file carries its own limit
-    t.enable_padding(length=6)
-    t.save(str(tmp_path / "tokenizer.json"))
+    save_tokenizer(tmp_path / "tokenizer.json")
     return TextEncoder(tmp_path / "tokenizer.json")
 
 

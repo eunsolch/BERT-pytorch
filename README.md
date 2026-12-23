@@ -258,7 +258,7 @@ docs/               audit, correctness, measuring protocol, results, mixed-preci
 tools/              runs the original code to document its defects
 ```
 
-[CI](.github/workflows/ci.yml) runs the offline tests on Linux and on Apple Silicon, including parity with Hugging Face, ONNX export and INT8. It never checks speed.
+[CI](.github/workflows/ci.yml) runs the offline tests on Linux and on Apple Silicon, including parity with Hugging Face, ONNX export and INT8. One more job follows the [install command](#install) with the newest version of every package and runs a tiny model from a text to a label. CI never checks speed.
 
 ## Limits
 

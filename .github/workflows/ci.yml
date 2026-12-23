@@ -77,3 +77,25 @@ jobs:
         run: ruff check
       - name: Test, including parity with Hugging Face, ONNX export and INT8
         run: python -m pytest -q
+
+  readme:
+    # What a new user gets today: the README's command and the newest version of every package. The other
+    # extras stay out on purpose. transformers, for example, limits tokenizers itself and would hide a break.
+    name: README install, newest versions
+    runs-on: macos-latest # on Linux the same command would load several GB of GPU packages
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: Install as the README says, without constraints.txt
+        run: pip install -e ".[data,onnx]"
+      - name: Nothing may be skipped for a missing package
+        run: |
+          python -c "import huggingface_hub, onnx, onnxruntime, onnxscript, pyarrow, tokenizers"
+          pip list
+      - name: From a text to a label
+        run: |
+          pip install pytest
+          python -m pytest -q tests/test_smoke.py
