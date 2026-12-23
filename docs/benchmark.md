@@ -2,6 +2,8 @@
 
 This page was written before the final runs. Its limits are not changed afterwards: a limit that is missed is reported as missed.
 
+*Added on 23 December 2026:* an exploratory follow-up measured a fourth model with the same limits, but in its own session with eight rounds. Its rules are in [mixed_precision.md](mixed_precision.md). Nothing below was changed for it.
+
 ## What is compared
 
 One classifier, one set of weights, three ways to run it on the CPU:

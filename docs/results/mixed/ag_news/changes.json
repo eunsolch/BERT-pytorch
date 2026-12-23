@@ -1,0 +1,33 @@
+{
+  "lost_by_int8": 119,
+  "of_these_right_again": 101,
+  "gained_by_int8": 56,
+  "of_these_still_right": 9,
+  "new_errors": 2,
+  "newly_right": 10,
+  "net_errors_of_int8": 63,
+  "net_errors_recovered": 62,
+  "against_int8": {
+    "changed": 174,
+    "right_to_wrong": 49,
+    "wrong_to_right": 111,
+    "wrong_to_other_wrong": 14,
+    "accuracy_change_points": 0.8157894736842105,
+    "interval_95_points": [
+      0.4900915869431183,
+      1.1414873604253029
+    ]
+  },
+  "against_fp32": {
+    "changed": 45,
+    "right_to_wrong": 20,
+    "wrong_to_right": 19,
+    "wrong_to_other_wrong": 6,
+    "accuracy_change_points": -0.013157894736842105,
+    "interval_95_points": [
+      -0.17421283458867637,
+      0.14789704511499213
+    ],
+    "sign_test_p": 1.0
+  }
+}

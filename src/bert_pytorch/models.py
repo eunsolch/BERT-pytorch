@@ -113,6 +113,8 @@ def main(argv=None) -> None:
     parser.add_argument("--mixed", action="store_true", help="describe the mixed-precision file, layer by layer")
     parser.add_argument("--missing", action="store_true", help="keep existing files and build only the others")
     args = parser.parse_args(argv)
+    if args.mixed and args.inspect is None:
+        parser.error("--mixed only describes existing files and needs --inspect; --missing builds the files that do not exist")
     if args.inspect is None:
         build(missing_only=args.missing)
         for name in ONNX_FILES:

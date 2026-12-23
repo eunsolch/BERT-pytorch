@@ -1,4 +1,4 @@
-"""Latency of the three variants, following docs/benchmark.md.
+"""Latency of the variants, following docs/benchmark.md.
 
     python -m benchmarks.run --out artifacts/my-mac/m2      # continues if it was interrupted; other code needs a new folder
     python -m benchmarks.run --plan mixed --out artifacts/my-mac/mixed/m2      # the follow-up in docs/mixed_precision.md

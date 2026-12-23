@@ -4,7 +4,8 @@
 
 Repeats the arithmetic of the INT8 file in PyTorch, independently of ONNX Runtime: every value
 is rounded to 8 bits and turned back into float32. Unlike in the real file, the rounding can be
-switched on for single parts. Labels are not used, and nothing is tuned with the result.
+switched on for single parts. Labels are not used.
+The follow-up in docs/mixed_precision.md takes its two layers from this study.
 """
 from __future__ import annotations
 

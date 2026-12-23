@@ -87,9 +87,10 @@ def test_changed_predictions_are_counted_correctly(data):
 
 
 PAGES = {
-    "README.md": {"overview", "latency"},
+    "README.md": {"overview", "latency", "mixed_overview"},
     "docs/results/README.md": {"accuracy", "classes", "margins", "int8_error", "int8_layers", "latency", "ratios", "rejected", "memory", "padding"},
     "docs/correctness.md": {"parity"},
+    "docs/mixed_precision.md": set(report.MIXED_TABLES),
 }
 
 

@@ -2,6 +2,8 @@
 
 Everything here comes from the raw files in this folder. `python -m benchmarks.report` writes the tables and figures. A test fails if a table differs from the raw data, or if the figures were drawn from older data. How the measurements were made: [benchmark.md](../benchmark.md).
 
+The exploratory follow-up with two layers in FP32 has its own session and page: [mixed_precision.md](../mixed_precision.md). It changed none of the results below.
+
 ## Accuracy on AG News
 
 All 7,600 test texts, one at a time, at most 128 tokens:
@@ -41,7 +43,7 @@ How sure each variant is. The margin is the distance between the two highest sco
 
 ## Where the change in the INT8 scores comes from
 
-This was examined after the accuracy was known, and nothing was changed because of it. The arithmetic of the INT8 file was repeated in PyTorch, where the rounding can be switched on for single parts. The scores are compared with FP32 for 50 test texts, without using their labels. For comparison, the average size of an FP32 score is 2.9.
+This was examined after the accuracy was known. The published INT8 file was not changed because of it, but it led to the [follow-up](../mixed_precision.md) with a new file. The arithmetic of the INT8 file was repeated in PyTorch, where the rounding can be switched on for single parts. The scores are compared with FP32 for 50 test texts, without using their labels. For comparison, the average size of an FP32 score is 2.9.
 
 <!-- int8_error -->
 | What is rounded to 8 bits | Mean change of the scores |
@@ -57,7 +59,7 @@ This was examined after the accuracy was known, and nothing was changed because 
 
 The second calculation agrees with ONNX Runtime: the scores differ by 0.08 on average. So the change comes from this kind of rounding and not from a fault in the file or the runtime.
 
-INT8 changed none of these 50 predictions. The study explains the shift of the scores. Whether the same two layers also cause the 63 extra errors was not tested.
+INT8 changed none of these 50 predictions. The study explains the shift of the scores, but not the 63 extra errors. Whether the same two layers also cause these was tested later, in the [follow-up](../mixed_precision.md).
 
 "These two" are the second feed-forward layers of encoder layers 10 and 11. Their inputs contain a few very large values. Dynamic quantization stretches its 256 steps over the whole range, so the steps become coarse and most ordinary values are rounded to 0:
 
@@ -182,5 +184,6 @@ Tokenizing one text takes 0.056 ms, the median of three passes over all 7,600 te
 | `onnx/operators.json` | Operators and weight types of each file, and what ran in INT8 |
 | `onnx/int8_error.json` | Which rounding changes the scores, and by how much |
 | `correctness/checkpoint_parity.json` | Differences from Hugging Face at every stage |
+| `mixed/` | The follow-up with two layers in FP32, [described on its page](../mixed_precision.md#files) |
 
 AG News texts are not included. The dataset's licence is listed as unknown, and its source allows non-commercial use only.

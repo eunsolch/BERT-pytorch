@@ -1,0 +1,16 @@
+{
+  "figures": [
+    "tradeoff.png",
+    "speed.png"
+  ],
+  "drawn_from": {
+    "mixed/m2/latency.jsonl": "2472a0f9e114f448515ceb349c00bf62557f7761c449d111007356382b6e21d2",
+    "mixed/m2/memory.json": "a70c5cf108ea087c6eb09180071d729ce6cac0f66ecbc3e26e4daa7293e54a03",
+    "mixed/m2/environment.json": "40be9b86c6b4cf122dc22f8a5153167c57d8054609f010eeb5b1af8d9d72360d",
+    "mixed/ag_news/onnx-int8-mixed.json": "9caa5408352fc0b26fb2e0e68dee6a04c4b1d9ce94885cf41d1294e6efd1b6bb",
+    "m2/latency.jsonl": "cd657e8294576820f33a56487c6a1c311c14d65466302c5e24aa8cdd9f716338",
+    "ag_news/pytorch.json": "1283cc14866008fa124b01ec4c845063e5443b043048030e2577679742517aef",
+    "ag_news/onnx-fp32.json": "73afd8660d008f0de089437d6baa40d75f51750c5db625ea7c4af2e022a5b677",
+    "ag_news/onnx-int8.json": "4ff0fd4b9726341bfeffc2fec15a1cd6dbb66c2257fc989d511972168907d68b"
+  }
+}
