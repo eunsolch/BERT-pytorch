@@ -1,0 +1,39 @@
+{
+  "commit": "b74b4e179de71f0e8f2ac001b168317ed4d9d449",
+  "environment": {
+    "system": "Darwin arm64",
+    "python": "3.13.7",
+    "processor": "Apple M2",
+    "model": "Mac14,2",
+    "memory_gb": 8,
+    "performance_cores": 4,
+    "efficiency_cores": 4,
+    "macos": "27.3.1",
+    "packages": {
+      "torch": "2.16.0",
+      "onnxruntime": "1.32.0",
+      "onnx": "1.23.2",
+      "onnxscript": "0.6.2",
+      "numpy": "2.5.5",
+      "transformers": "5.27.1",
+      "tokenizers": "0.23.3"
+    }
+  },
+  "result": {
+    "microseconds_per_text": [
+      56.58590460466497,
+      55.80416657961139,
+      55.933733552879666
+    ],
+    "median": 55.933733552879666,
+    "texts": 7600,
+    "conditions": [
+      {
+        "mains": true,
+        "low_power": false,
+        "thermal": 0,
+        "performance_share": 1.0
+      }
+    ]
+  }
+}

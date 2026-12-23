@@ -10,10 +10,17 @@
     "repo": "finetunes/multiberts-seed_0-ag_news",
     "revision": "2330d2c6bb9cb4eca769f3063d63329cbf1793d1"
   },
+  "model_file_sha256": "b455fbb92b71b6696ce5f40a6d7419f924644c706ec7a8c69433f99d6cc7344b",
+  "versions": {
+    "torch": "2.16.0",
+    "onnxruntime": "1.32.0",
+    "tokenizers": "0.23.3",
+    "numpy": "2.5.5"
+  },
   "max_length": 128,
   "batch_size": 1,
   "threads": 4,
-  "seconds": 173.0,
+  "seconds": 159.6,
   "metrics": {
     "correct": 7135,
     "total": 7600,

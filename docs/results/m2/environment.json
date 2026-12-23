@@ -1,0 +1,35 @@
+{
+  "environment": {
+    "system": "Darwin arm64",
+    "python": "3.13.7",
+    "processor": "Apple M2",
+    "model": "Mac14,2",
+    "memory_gb": 8,
+    "performance_cores": 4,
+    "efficiency_cores": 4,
+    "macos": "27.3.1",
+    "packages": {
+      "torch": "2.16.0",
+      "onnxruntime": "1.32.0",
+      "onnx": "1.23.2",
+      "onnxscript": "0.6.2",
+      "numpy": "2.5.5",
+      "transformers": "5.27.1",
+      "tokenizers": "0.23.3"
+    }
+  },
+  "settings": {
+    "commit": "b74b4e179de71f0e8f2ac001b168317ed4d9d449",
+    "threads": 4,
+    "warmup": 5,
+    "samples_per_round": 10,
+    "rounds": 6,
+    "rest_seconds": 20,
+    "conditions_checked": true
+  },
+  "model_files_sha256": {
+    "pytorch": "3d7abc44679d5454e48f72f819d641aa8ec1613090f0bbe8aa4ab44d20501169",
+    "onnx-fp32": "552128bf40fa020b7a4ceda4b36e63caa7711d5967ba47a7a0d7505f7f2919e1",
+    "onnx-int8": "f9b941a43b0dd240cef1f512856f2df54aab3fc8def4fa724a1d4df20766507d"
+  }
+}

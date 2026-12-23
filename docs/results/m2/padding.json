@@ -1,0 +1,306 @@
+{
+  "commit": "b74b4e179de71f0e8f2ac001b168317ed4d9d449",
+  "environment": {
+    "system": "Darwin arm64",
+    "python": "3.13.7",
+    "processor": "Apple M2",
+    "model": "Mac14,2",
+    "memory_gb": 8,
+    "performance_cores": 4,
+    "efficiency_cores": 4,
+    "macos": "27.3.1",
+    "packages": {
+      "torch": "2.16.0",
+      "onnxruntime": "1.32.0",
+      "onnx": "1.23.2",
+      "onnxscript": "0.6.2",
+      "numpy": "2.5.5",
+      "transformers": "5.27.1",
+      "tokenizers": "0.23.3"
+    }
+  },
+  "result": [
+    {
+      "variant": "pytorch",
+      "texts": 504,
+      "batch": 8,
+      "rows": "every 15th test text",
+      "strategies": {
+        "fixed 128": {
+          "seconds": [
+            13.614779540999734,
+            13.6163668329973,
+            13.629966332999174
+          ],
+          "texts_per_second": 37.01427893222065,
+          "padding_share": 0.593812003968254,
+          "predictions_changed_against_single_texts": 0
+        },
+        "longest in batch": {
+          "seconds": [
+            8.559094708005432,
+            8.531976541999029,
+            8.537746709000203
+          ],
+          "texts_per_second": 59.03196911062029,
+          "padding_share": 0.3263060468942822,
+          "predictions_changed_against_single_texts": 0
+        },
+        "sorted by length": {
+          "seconds": [
+            6.005954416999884,
+            6.016311958999722,
+            5.995795332994021
+          ],
+          "texts_per_second": 83.91672080850721,
+          "padding_share": 0.014294312368341888,
+          "predictions_changed_against_single_texts": 0
+        }
+      },
+      "conditions": [
+        {
+          "mains": true,
+          "low_power": false,
+          "thermal": 0,
+          "performance_share": 1.0
+        },
+        {
+          "mains": true,
+          "low_power": false,
+          "thermal": 0,
+          "performance_share": 0.9999
+        },
+        {
+          "mains": true,
+          "low_power": false,
+          "thermal": 0,
+          "performance_share": 1.0
+        },
+        {
+          "mains": true,
+          "low_power": false,
+          "thermal": 0,
+          "performance_share": 1.0
+        },
+        {
+          "mains": true,
+          "low_power": false,
+          "thermal": 0,
+          "performance_share": 0.9995
+        },
+        {
+          "mains": true,
+          "low_power": false,
+          "thermal": 0,
+          "performance_share": 0.9994
+        },
+        {
+          "mains": true,
+          "low_power": false,
+          "thermal": 0,
+          "performance_share": 1.0
+        },
+        {
+          "mains": true,
+          "low_power": false,
+          "thermal": 0,
+          "performance_share": 0.9994
+        },
+        {
+          "mains": true,
+          "low_power": false,
+          "thermal": 0,
+          "performance_share": 0.9999
+        }
+      ]
+    },
+    {
+      "variant": "onnx-fp32",
+      "texts": 504,
+      "batch": 8,
+      "rows": "every 15th test text",
+      "strategies": {
+        "fixed 128": {
+          "seconds": [
+            35.82643954100058,
+            36.78323370799626,
+            36.94425387500087
+          ],
+          "texts_per_second": 13.701894836136608,
+          "padding_share": 0.593812003968254,
+          "predictions_changed_against_single_texts": 0
+        },
+        "longest in batch": {
+          "seconds": [
+            20.93664891699882,
+            21.089078334000078,
+            21.289676500004134
+          ],
+          "texts_per_second": 23.898626199678194,
+          "padding_share": 0.3263060468942822,
+          "predictions_changed_against_single_texts": 0
+        },
+        "sorted by length": {
+          "seconds": [
+            13.946235999996134,
+            13.973828207999759,
+            14.100174166997022
+          ],
+          "texts_per_second": 36.067424938820224,
+          "padding_share": 0.014294312368341888,
+          "predictions_changed_against_single_texts": 0
+        }
+      },
+      "conditions": [
+        {
+          "mains": true,
+          "low_power": false,
+          "thermal": 0,
+          "performance_share": 0.9999
+        },
+        {
+          "mains": true,
+          "low_power": false,
+          "thermal": 0,
+          "performance_share": 1.0
+        },
+        {
+          "mains": true,
+          "low_power": false,
+          "thermal": 0,
+          "performance_share": 1.0
+        },
+        {
+          "mains": true,
+          "low_power": false,
+          "thermal": 0,
+          "performance_share": 0.9998
+        },
+        {
+          "mains": true,
+          "low_power": false,
+          "thermal": 0,
+          "performance_share": 1.0
+        },
+        {
+          "mains": true,
+          "low_power": false,
+          "thermal": 0,
+          "performance_share": 0.999
+        },
+        {
+          "mains": true,
+          "low_power": false,
+          "thermal": 0,
+          "performance_share": 0.9998
+        },
+        {
+          "mains": true,
+          "low_power": false,
+          "thermal": 0,
+          "performance_share": 0.9999
+        },
+        {
+          "mains": true,
+          "low_power": false,
+          "thermal": 0,
+          "performance_share": 1.0
+        }
+      ]
+    },
+    {
+      "variant": "onnx-int8",
+      "texts": 504,
+      "batch": 8,
+      "rows": "every 15th test text",
+      "strategies": {
+        "fixed 128": {
+          "seconds": [
+            12.163408624997828,
+            12.361792625000817,
+            12.345717666998098
+          ],
+          "texts_per_second": 40.82387217936025,
+          "padding_share": 0.593812003968254,
+          "predictions_changed_against_single_texts": 8
+        },
+        "longest in batch": {
+          "seconds": [
+            7.281776290998096,
+            7.328671167000721,
+            7.287725375004811
+          ],
+          "texts_per_second": 69.15738094750411,
+          "padding_share": 0.3263060468942822,
+          "predictions_changed_against_single_texts": 6
+        },
+        "sorted by length": {
+          "seconds": [
+            4.944821625002078,
+            4.942202834005002,
+            4.92506704099651
+          ],
+          "texts_per_second": 101.97881732659981,
+          "padding_share": 0.014294312368341888,
+          "predictions_changed_against_single_texts": 8
+        }
+      },
+      "conditions": [
+        {
+          "mains": true,
+          "low_power": false,
+          "thermal": 0,
+          "performance_share": 1.0
+        },
+        {
+          "mains": true,
+          "low_power": false,
+          "thermal": 0,
+          "performance_share": 0.9996
+        },
+        {
+          "mains": true,
+          "low_power": false,
+          "thermal": 0,
+          "performance_share": 0.9997
+        },
+        {
+          "mains": true,
+          "low_power": false,
+          "thermal": 0,
+          "performance_share": 1.0
+        },
+        {
+          "mains": true,
+          "low_power": false,
+          "thermal": 0,
+          "performance_share": 1.0
+        },
+        {
+          "mains": true,
+          "low_power": false,
+          "thermal": 0,
+          "performance_share": 0.9995
+        },
+        {
+          "mains": true,
+          "low_power": false,
+          "thermal": 0,
+          "performance_share": 1.0
+        },
+        {
+          "mains": true,
+          "low_power": false,
+          "thermal": 0,
+          "performance_share": 1.0
+        },
+        {
+          "mains": true,
+          "low_power": false,
+          "thermal": 0,
+          "performance_share": 1.0
+        }
+      ]
+    }
+  ]
+}

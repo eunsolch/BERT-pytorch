@@ -5,10 +5,7 @@
     "wrong_to_right": 0,
     "wrong_to_other_wrong": 0,
     "accuracy_change_points": 0.0,
-    "interval_95_points": [
-      0.0,
-      0.0
-    ]
+    "interval_95_points": null
   },
   "onnx-int8": {
     "changed": 191,
