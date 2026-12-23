@@ -36,5 +36,5 @@ def test_a_changed_file_is_refused(fake_hub):
 
 
 def test_every_source_names_a_full_revision_and_hashes():
-    for s in (hub.AG_NEWS_BERT, hub.BERT_TINY, hub.AG_NEWS):
+    for s in (hub.AG_NEWS_BERT, hub.BERT_TINY, hub.AG_NEWS, hub.WIKITEXT):
         assert len(s.revision) == 40 and s.files and all(len(h) == 64 for h in s.files.values())

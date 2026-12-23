@@ -45,6 +45,13 @@ AG_NEWS = Source(
     "dataset",
     {"data/test-00000-of-00001.parquet": "71de87ec66bc5737752a2502204dfa6d7fe9856ade3ea444dc6317789a4f13fb"},
 )
+# Articles for sentence pairs, CC BY-SA. Only the small validation part, to check the pair builder on real text.
+WIKITEXT = Source(
+    "Salesforce/wikitext",
+    "b08601e04326c79dfdd32d625aee71d232d685c3",
+    "dataset",
+    {"wikitext-2-raw-v1/validation-00000-of-00001.parquet": "204929b7ff9d6184953f867dedb860e40aa69c078fc1e54b3baaa8fb28511c4c"},
+)
 
 
 def _download(repo_id: str, filename: str, revision: str, repo_type: str) -> str:

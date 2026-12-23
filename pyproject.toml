@@ -33,8 +33,18 @@ Repository = "https://github.com/eunsolch/BERT-pytorch"
 [tool.setuptools.packages.find]
 where = ["src"]
 
+[tool.setuptools.package-data]
+"bert_pytorch.data" = ["*.txt"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src", "."]
 addopts = "-ra"
 norecursedirs = ["external", ".*", "build", "*.egg-info"]  # they download checkpoints; run them by path
+
+[tool.ruff]
+line-length = 125
+
+[tool.ruff.lint]
+select = ["E", "F", "B", "I"]
+ignore = ["E501", "B905"]
