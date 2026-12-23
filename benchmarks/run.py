@@ -1,6 +1,6 @@
 """Latency of the three variants, following docs/benchmark.md.
 
-    python -m benchmarks.run --out docs/results/m2      # continues if it was interrupted
+    python -m benchmarks.run --out artifacts/my-mac/m2      # continues if it was interrupted; other code needs a new folder
 
 Needs the files made by ``python -m bert_pytorch.models``.
 """

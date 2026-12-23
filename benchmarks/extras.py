@@ -1,8 +1,8 @@
 """Three small side experiments.
 
-    python -m benchmarks.extras tokenization --out docs/results/m2
-    python -m benchmarks.extras padding --out docs/results/m2      # how to form batches from real texts
-    python -m benchmarks.extras reference --out docs/results/m2    # is our PyTorch model a fair baseline?
+    python -m benchmarks.extras tokenization --out artifacts/my-mac/m2
+    python -m benchmarks.extras padding --out artifacts/my-mac/m2      # how to form batches from real texts
+    python -m benchmarks.extras reference --out artifacts/my-mac/m2    # is our PyTorch model a fair baseline?
 """
 from __future__ import annotations
 

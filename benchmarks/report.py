@@ -1,8 +1,10 @@
 """Tables and figures from the raw results. Nothing here contains a measured number.
 
     python -m benchmarks.report            # rewrites the figures, the CSV and the tables in README.md
-    python -m benchmarks.report --changes  # after a new evaluation: compares the predictions first, needs AG News
+    python -m benchmarks.report --results artifacts/my-mac --changes    # own measurements: tables.md and figures in that folder
     python -m benchmarks.report --check    # fails if README.md does not match the raw results
+
+``--changes`` compares the predictions of the variants again and is needed after a new evaluation. It reads AG News.
 """
 from __future__ import annotations
 
@@ -384,13 +386,21 @@ def main(argv=None) -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--check", action="store_true")
     parser.add_argument("--changes", action="store_true")
+    parser.add_argument("--results", type=Path, default=RESULTS)
     args = parser.parse_args(argv)
     if args.changes:
         from bert_pytorch.data.ag_news import load_test
 
-        write_changes(load_test()[1])
+        write_changes(load_test()[1], args.results)
     pages = [ROOT / "README.md", ROOT / "docs/results/README.md", ROOT / "docs/correctness.md"]
-    data = load()
+    data = load(args.results)
+    if args.results.resolve() != RESULTS:
+        page = "\n".join(f"## {name}\n\n{make(data)}\n" for name, make in TABLES.items())
+        (args.results / "tables.md").write_text(page, encoding="utf-8")
+        write_csv(data, args.results / "m2/latency.csv")
+        draw(data, args.results / "m2")
+        print(f"wrote {args.results}/tables.md and the figures")
+        return
     for page in pages:
         current = page.read_text(encoding="utf-8")
         expected = fill_tables(current, data)

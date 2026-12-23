@@ -16,7 +16,7 @@ The INT8 settings were chosen before any accuracy was measured and are not tuned
 
 **The three variants do not use the same hardware path.** On a Mac, PyTorch hands matrix products to Apple's Accelerate library. ONNX Runtime's Mac build does not use Accelerate and brings its own kernels. Two ratios are therefore reported and never merged:
 
-- **INT8 against ONNX Runtime FP32:** what quantization gains, everything else equal.
+- **INT8 against ONNX Runtime FP32:** what quantization gains inside one runtime.
 - **INT8 against PyTorch FP32:** what switching from the plain PyTorch model gains in practice.
 
 ## Accuracy
@@ -39,6 +39,8 @@ The INT8 settings were chosen before any accuracy was measured and are not tuned
 - **"Faster" is only written** if the ratio is above 1 in all six rounds.
 
 **Changes before the final run.** One trial round was run on battery with other programs open, and its numbers were discarded. It showed that the long ONNX Runtime FP32 block heated the Mac to the thermal state "serious", so the pauses were added. A code review then showed that the conditions were read too late and for a whole block, which hides a disturbed short cell. They are now judged for every cell. The limits themselves were not changed. The review also corrected the description of the INT8 embeddings above; the file did not change.
+
+**After the final run** no rule or limit was changed. One description was made more careful: the first ratio above used to say "everything else equal", which ignored that it also depends on how good ONNX Runtime's FP32 kernels are.
 
 ## Memory
 

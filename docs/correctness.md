@@ -4,7 +4,7 @@ This is an independent implementation, so it has to be shown that it is BERT. Th
 
 ## 1. The same numbers as Hugging Face, offline
 
-`tests/test_parity.py` builds a small random BERT with Hugging Face's `transformers`, copies its weights into this implementation, and compares **every stage**: embeddings, the output of each layer, the pooled output, and the MLM, NSP and classification logits. Inputs are full, padded, unevenly padded, a single token long, and as long as the model allows. Both of Hugging Face's attention implementations are used, and gradients are compared as well.
+`tests/test_parity.py` builds a small random BERT with Hugging Face's `transformers`, copies its weights into this implementation, and compares **every stage**: embeddings, the output of each layer, the pooled output, and the MLM, NSP and classification logits. Inputs are full, padded, unevenly padded, a single token long, and as long as the model allows. Both of Hugging Face's attention implementations are used, and the gradients of four representative parameters are compared as well.
 
 The largest allowed absolute difference is 1e-10 in float64 and 1e-5 in float32. The limits were written down in [`tests/tolerances.py`](../tests/tolerances.py) before the first comparison and have not been changed.
 

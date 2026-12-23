@@ -1,6 +1,6 @@
 """Process memory of each variant on macOS, following docs/benchmark.md.
 
-    python -m benchmarks.memory --out docs/results/m2
+    python -m benchmarks.memory --out artifacts/my-mac/m2
 """
 from __future__ import annotations
 

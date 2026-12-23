@@ -134,6 +134,16 @@ def test_numbers_in_the_text_of_the_readme(data):
     error = data["int8_error"]
     moved, layers = error["mean_absolute_difference_from_fp32"], error["inputs_of_the_second_feed_forward_layer"]
     two = [layers[name] for name in sorted(error["the_two_layers"], key=list(layers).index)]
+    profile = json.loads((RESULTS / "onnx/operators.json").read_text(encoding="utf-8"))["onnx-fp32"]["executed"]
+    moves = [(a, b) for a, b in zip(data["predictions"]["pytorch"], data["predictions"]["onnx-int8"]) if a != b]
+    studied = range(0, 7600, 152)
+    late = next(r for r in data["latency"] if (r["variant"], r["round"], r["batch"], r["length"]) == ("onnx-int8", 4, 8, 64))
+    parity = [report.parity_table(data).splitlines()[i].split(" | ") for i in (3, 5, 6, 7)]  # hidden, class, MLM, NSP
+    assert sum(x > 1.1 * min(late["samples_ms"]) for x in late["samples_ms"]) == 4
+    assert round(100 * late["conditions"]["performance_share"]) == 91
+    assert len(studied) == error["texts"] and not [i for i in studied if data["predictions"]["pytorch"][i] != data["predictions"]["onnx-int8"][i]]
+    assert max(small[ours] / small[theirs], large[ours] / large[theirs]) < 1.04
+    assert f"about {data['tokenization']['median'] / 1000:.2f} ms per text" in (ROOT / "README.md").read_text(encoding="utf-8")
     assert [list(layers).index(name) + 1 for name in error["the_two_layers"]] == [10, 11] and 0.45 < margin[1] / margin[0] < 0.55
     assert all(3.5 < r["median_of_99.9_percentile"] < 4 for r in two)
     zeros = [r["median_share_rounded_to_zero"] for r in layers.values()]
@@ -149,7 +159,15 @@ def test_numbers_in_the_text_of_the_readme(data):
         f"{deployed[1, 32]['ratio']:.1f} times for one text of 32 tokens, only {deployed[8, 256]['ratio']:.1f} times for eight texts of 256",
         f"in every round in {sum(r['verdict'] == 'faster' for r in deployed.values())} of the 12 combinations",
         f"slower than PyTorch in {sum(r['verdict'] == 'slower' for r in exported.values())} of 12 combinations, by up to {1 / min(r['ratio'] for r in exported.values()):.1f} times",
-        f"file is {files['pytorch'] / files['onnx-int8']:.1f} times smaller, and the process needs {runs(data, 'pytorch', '1x128') / runs(data, 'onnx-int8', '1x128'):.1f} times less memory",
+        f"file is {files['pytorch'] / files['onnx-int8']:.1f} times smaller.** The process needs {runs(data, 'pytorch', '1x128') / runs(data, 'onnx-int8', '1x128'):.1f} times less memory than PyTorch "
+        f"after one text of 128 tokens, and {runs(data, 'pytorch', '8x128') / runs(data, 'onnx-int8', '8x128'):.1f} times less after a batch of eight",
+        f"matrix products take {100 * (profile['MatMul']['time_share'] + profile['FusedMatMul']['time_share']):.0f}%",
+        f"about {large[theirs] / cells['onnx-int8', 8, 128]['median_ms']:.2f} instead of {deployed[8, 128]['ratio']:.2f}",
+        f"{sum(b == 0 for _, b in moves)} of the {len(moves)} move to *World*, and only {'one' if sum(a == 0 for a, _ in moves) == 1 else '?'} leaves it",
+        f"average size of an FP32 score is {error['mean_absolute_logit']:.1f}",
+        f"Largest difference {max(parity[0][1:3], key=float)}, limit {parity[0][-1].rstrip(' |')}",
+        f"Largest difference {max(parity[1][1:3], key=float)}, limit {parity[1][-1].rstrip(' |')}",
+        f"Largest differences {max(parity[2][3:5], key=float)} and {max(parity[3][3:5], key=float)}, limits {parity[2][-1].rstrip(' |')} and {parity[3][-1].rstrip(' |')}",
         f"{correct('pytorch') - correct('onnx-int8')} more wrong answers in 7,600:** {-change['accuracy_change_points']:.2f} percentage points, with a 95% interval from {-high:.2f} to {-low:.2f}",
         f"{100 * integer:.0f}% of the time",
         f"processes {round(min(speed('onnx-int8')), -2):,.0f} to {round(max(speed('onnx-int8')) / 50) * 50:,.0f} tokens per second",
@@ -178,7 +196,8 @@ def test_numbers_in_the_text_of_the_results_page(data):
     text = " ".join((RESULTS / "README.md").read_text(encoding="utf-8").split())
     error = data["int8_error"]
     assert f"average size of an FP32 score is {error['mean_absolute_logit']:.1f}." in text
-    assert f"differ by {error['this_calculation_against_onnx_runtime']['mean_absolute_difference']:.2f} on average, and all {error['texts']} texts" in text
+    assert f"differ by {error['this_calculation_against_onnx_runtime']['mean_absolute_difference']:.2f} on average" in text
+    assert f"takes {data['tokenization']['median'] / 1000:.3f} ms" in text
     assert f"{data['padding'][0]['texts']} AG News texts in batches of {data['padding'][0]['batch']}" in text
 
 
@@ -196,6 +215,21 @@ def test_the_figures_were_drawn_from_these_results():
     record = json.loads((RESULTS / "m2/figures.json").read_text(encoding="utf-8"))
     assert record["drawn_from"] == report.source_hashes()
     assert len(record["figures"]) == 4 and all((RESULTS / "m2" / name).stat().st_size > 20_000 for name in record["figures"])
+
+
+def test_results_from_another_machine_get_their_own_report(tmp_path, capsys):
+    pytest.importorskip("matplotlib", reason='needs the "bench" extra')
+    before = {p: p.read_bytes() for p in [*RESULTS.rglob("*"), ROOT / "README.md", ROOT / "docs/correctness.md"] if p.is_file()}
+    for path in before:
+        if path.is_relative_to(RESULTS) and path.suffix in {".json", ".jsonl"} or path.name.endswith("_predictions.csv"):
+            target = tmp_path / path.relative_to(RESULTS)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(before[path])
+    report.main(["--results", str(tmp_path)])
+    page = (tmp_path / "tables.md").read_text(encoding="utf-8")
+    assert all(f"## {name}\n" in page for name in report.TABLES) and "94.78%" in page
+    assert (tmp_path / "m2/latency.png").exists() and (tmp_path / "m2/latency.csv").exists()
+    assert {p: p.read_bytes() for p in before} == before  # the published files are left alone
 
 
 def test_nothing_private_is_published():

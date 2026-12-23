@@ -39,7 +39,7 @@ How sure each variant is. The margin is the distance between the two highest sco
 | ONNX Runtime INT8, float embeddings | 0.43 | 1.72 | 3.01 | 4.20 | 12.5% |
 <!-- end -->
 
-## Where the INT8 error comes from
+## Where the change in the INT8 scores comes from
 
 This was examined after the accuracy was known, and nothing was changed because of it. The arithmetic of the INT8 file was repeated in PyTorch, where the rounding can be switched on for single parts. The scores are compared with FP32 for 50 test texts, without using their labels. For comparison, the average size of an FP32 score is 2.9.
 
@@ -55,7 +55,9 @@ This was examined after the accuracy was known, and nothing was changed because 
 | Everything except the inputs of these two | 0.076 |
 <!-- end -->
 
-The second calculation agrees with ONNX Runtime: the scores differ by 0.08 on average, and all 50 texts get the same class. So the loss belongs to this kind of rounding and is not a fault of the file or the runtime.
+The second calculation agrees with ONNX Runtime: the scores differ by 0.08 on average. So the change comes from this kind of rounding and not from a fault in the file or the runtime.
+
+INT8 changed none of these 50 predictions. The study explains the shift of the scores. Whether the same two layers also cause the 63 extra errors was not tested.
 
 "These two" are the second feed-forward layers of encoder layers 10 and 11. Their inputs contain a few very large values. Dynamic quantization stretches its 256 steps over the whole range, so the steps become coarse and most ordinary values are rounded to 0:
 
@@ -147,6 +149,10 @@ Physical footprint of a fresh process, median of three:
 ![Model file, process memory and accuracy of the three variants](m2/size_memory_accuracy.png)
 
 The accuracy intervals in this figure are for each variant alone. The three variants saw the same texts, so the change in the accuracy table, which compares them text by text, is the right figure for the loss.
+
+## Tokenization
+
+Tokenizing one text takes 0.056 ms, the median of three passes over all 7,600 texts. It is not part of the latencies above.
 
 ## Forming batches from real texts
 

@@ -1,7 +1,7 @@
 """Accuracy on the AG News test set.
 
     python -m bert_pytorch.evaluate --backend pytorch
-    python -m bert_pytorch.evaluate --backend onnx-int8 --out docs/results/ag_news
+    python -m bert_pytorch.evaluate --backend onnx-int8 --out artifacts/my-mac/ag_news
 
 Every text is run alone and without padding. For INT8 that is part of the definition: the range
 of an activation is taken from the whole batch, so neighbours can change a prediction.

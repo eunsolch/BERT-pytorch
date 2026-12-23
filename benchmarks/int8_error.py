@@ -1,6 +1,6 @@
 """Where does the INT8 error come from?
 
-    python -m benchmarks.int8_error --out docs/results/onnx
+    python -m benchmarks.int8_error --out artifacts/my-mac/onnx
 
 Repeats the arithmetic of the INT8 file in PyTorch, independently of ONNX Runtime: every value
 is rounded to 8 bits and turned back into float32. Unlike in the real file, the rounding can be

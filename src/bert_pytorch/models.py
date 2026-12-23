@@ -1,7 +1,7 @@
 """The inference variants of the AG News classifier, all made from the same weights.
 
     python -m bert_pytorch.models        # download, export and quantize; about 1.2 GB in total
-    python -m bert_pytorch.models --inspect docs/results/onnx/operators.json    # describe existing files
+    python -m bert_pytorch.models --inspect artifacts/my-mac/onnx/operators.json    # describe existing files
 
 Files are kept in ``BERT_ARTIFACTS``, by default ``~/.cache/bert-pytorch``, outside the repository.
 """

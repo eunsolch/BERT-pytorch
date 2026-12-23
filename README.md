@@ -18,16 +18,16 @@ BERT-base news classifier on an Apple M2 with 8 GB, CPU only, 4 threads. Accurac
 | ONNX Runtime INT8 | 12.6 ms | 42 | 110 MB | 189 MB | 93.95% | 0.9394 |
 <!-- end -->
 
-Latency is the median of 60 samples. Process memory is read after one text of 128 tokens.
+Latency is the median of 60 samples and does not include tokenization, which takes about 0.06 ms per text. Process memory is read after five passes of one text of 128 tokens.
 
-- **Against the same model in ONNX Runtime, INT8 is 2.5 to 2.9 times faster** in all 12 combinations of batch size and length. This is the effect of quantization alone.
+- **Against the same model in ONNX Runtime, INT8 is 2.5 to 2.9 times faster** in all 12 combinations of batch size and length. This is the gain inside one runtime. Part of it reflects that ONNX Runtime's FP32 kernels are slow on this Mac, as the next two points show.
 - **Against plain PyTorch, the gain depends on the input:** 3.0 times for one text of 32 tokens, only 1.1 times for eight texts of 256. INT8 was faster in every round in 10 of the 12 combinations. In the other two, one round of six went the other way.
 - **Exporting to ONNX without quantizing does not pay here.** ONNX Runtime FP32 is slower than PyTorch in 11 of 12 combinations, by up to 2.5 times.
-- **The model file is 4.0 times smaller, and the process needs 3.3 times less memory.**
+- **The model file is 4.0 times smaller.** The process needs 3.3 times less memory than PyTorch after one text of 128 tokens, and 2.5 times less after a batch of eight.
 - **The price is 63 more wrong answers in 7,600:** 0.83 percentage points, with a 95% interval from 0.49 to 1.17. The target set beforehand was at most 1.0. The measured value meets it, but the interval does not rule out a larger loss.
-- **INT8 is also less sure of its answers.** The distance between its two highest scores is only half as large. [Two of the 74 linear layers](#where-the-loss-comes-from) cause almost all of this.
+- **INT8 also separates its answers less.** The median distance between the two highest scores is half as large. In a study of 50 texts, [the inputs of two of the 74 linear layers](#where-the-change-in-the-scores-comes-from) caused almost all of the change in the scores.
 
-All tables here are generated from the [raw data](docs/results), and [a test](tests/test_results.py) recomputes them and the numbers in this text.
+The tables above and under [Speed](#speed) are generated from the [raw data](docs/results). [A test](tests/test_results.py) recomputes them and the measured numbers in this text.
 
 ## How it works
 
@@ -39,7 +39,7 @@ flowchart TB
     model --> parity["Compared with Hugging Face<br/>at every stage"]
     model --> fp32["export.py: ONNX, FP32<br/>any batch size and length"]
     fp32 --> int8["quantize.py: ONNX, INT8<br/>linear layers and embeddings"]
-    model --> measure["Same texts, same tokens, same thread count:<br/>accuracy, latency, memory"]
+    model --> measure["Same weights, same inputs, 4 threads requested:<br/>accuracy, latency, memory"]
     fp32 --> measure
     int8 --> measure
 ```
@@ -48,7 +48,7 @@ flowchart TB
 
 **INT8.** Dynamic quantization stores each weight matrix in 8 bits with a single scale. The inputs of each linear layer are converted while the model runs, using the range of the current batch. No calibration data is needed.
 
-**INT8 is not everywhere.** All 74 linear products and the 3 embedding tables are stored in 8 bits, and [a check](docs/results/onnx/operators.json) confirms that no linear product stays in FP32. The 24 products inside attention, softmax, GELU and LayerNorm still run in FP32. In one profiled run of 128 tokens the integer products took 66% of the time, so about a third of the run cannot gain from INT8.
+**INT8 is not everywhere.** All 74 linear products and the 3 embedding tables are stored in 8 bits, and [a check](docs/results/onnx/operators.json) confirms that no linear product stays in FP32. The 24 products inside attention, softmax, GELU and LayerNorm still run in FP32. In a profile of the INT8 file at 128 tokens, the integer products, including the conversion of their inputs, took 66% of the time. The other third is work that this configuration leaves in FP32. In the FP32 file, matrix products take 88%.
 
 ## Correctness
 
@@ -88,27 +88,27 @@ Median / 95th percentile in ms. A ratio above 1 means that INT8 is faster.
 
 **Why the lead over PyTorch shrinks.** INT8 processes 4,700 to 5,550 tokens per second whatever the input. PyTorch goes from 1,570 with one short text to 4,750 with large batches. On a Mac, PyTorch hands its matrix products to Apple's Accelerate library, which ONNX Runtime does not use. The likely reason is that this library only pays off with large matrices; this project did not measure inside it.
 
-**"No clear difference"** is a rule set before measuring: "faster" needs a ratio above 1 in all six rounds. In round 4 the first two INT8 measurements were 37 to 38% slower than in the other rounds. The recorded conditions show no reason, so they stay in the results.
+**"No clear difference"** is a rule set before measuring: "faster" needs a ratio above 1 in all six rounds. In round 4 the first two INT8 measurements were 37 to 38% slower than in the other rounds. The recorded conditions show no reason, so they stay in the results. In round 5, four of ten samples for eight texts of 64 tokens were slow as well. There the share of time on performance cores was 91%, just above the limit of 90%.
 
-**A fair opponent.** The PyTorch model here is as fast as Hugging Face's: 27.0 ms against 26.8 ms for one text of 64 tokens, and 216 ms against 208 ms for eight of 128.
+**A fair opponent.** The PyTorch model here is at most 4% slower than Hugging Face's faster version in the two cases measured: 27.0 ms against 26.8 ms for one text of 64 tokens, and 216 ms against 208 ms for eight of 128. Against that version, INT8's lead in the second case would be about 1.10 instead of 1.14.
 
-**Padding matters as much as INT8.** For real news texts in batches of 8, INT8 handled 41 texts per second when everything was padded to 128 tokens, as this project's first version did. Padding only to the longest text gave 69, and sorting by length first gave 102.
+**Padding can matter more than INT8.** For 504 real news texts in batches of 8, INT8 handled 41 texts per second when everything was padded to 128 tokens, as this project's first version did. Padding only to the longest text of a batch gave 69, and sorting by length first gave 102. Sorting needs all texts in advance, so it suits stored texts and not live requests.
 
-How the measurements were made, with all rules fixed beforehand: [docs/benchmark.md](docs/benchmark.md). All results, including memory and the spread between rounds: [docs/results](docs/results).
+How the measurements were made, with all rules fixed before the final run: [docs/benchmark.md](docs/benchmark.md). All results, including memory and the spread between rounds: [docs/results](docs/results).
 
 ## Accuracy
 
 ![Confusion matrices of PyTorch FP32 and ONNX Runtime INT8. INT8 puts more texts into the class World.](docs/results/m2/confusion.png)
 
-INT8 changes 191 of 7,600 predictions: 119 right answers become wrong, 56 wrong ones become right, and 16 stay wrong in another way. The errors move in one direction. INT8 assigns more texts to *World*, whose precision falls from 0.962 to 0.913 while its recall rises.
+INT8 changes 191 of 7,600 predictions: 119 right answers become wrong, 56 wrong ones become right, and 16 stay wrong in another way. Most changes go one way: 133 of the 191 move to *World*, and only one leaves it. Its precision falls from 0.962 to 0.913 while its recall rises.
 
 Keeping the embeddings in FP32 did not help: that variant made 5 more errors and its file is 65% larger.
 
-### Where the loss comes from
+### Where the change in the scores comes from
 
 Accuracy alone hides part of the change. The median distance between the two highest scores falls from 6.10 to 3.01, so a confidence threshold chosen for the FP32 model does not fit the INT8 model.
 
-To find the reason, the INT8 arithmetic was [repeated in PyTorch](benchmarks/int8_error.py), with the rounding switched on for single parts:
+To find the reason, the INT8 arithmetic was [repeated in PyTorch](benchmarks/int8_error.py), with the rounding switched on for single parts. This was measured on 50 test texts, where the average size of an FP32 score is 2.9:
 
 | Rounded to 8 bits | Mean change of the scores |
 |---|---|
@@ -117,9 +117,9 @@ To find the reason, the INT8 arithmetic was [repeated in PyTorch](benchmarks/int
 | Only the inputs of two linear layers | 1.159 |
 | Everything except the inputs of these two | 0.076 |
 
-The two are the second feed-forward layers of encoder layers 10 and 11. A few of their inputs are extremely large, up to 188 and 342, while 99.9% stay below about 4. One scale has to cover both, so its steps are coarse, and 93% of the inputs of these layers are rounded to 0. In the first eight encoder layers it is 15 to 27%. ONNX Runtime gives almost the same scores as this second calculation, so the loss belongs to the method and is not a fault of the file.
+The two are the second feed-forward layers of encoder layers 10 and 11. A few of their inputs are extremely large, up to 188 and 342, while 99.9% stay below about 4. One scale has to cover both, so its steps are coarse, and 93% of the inputs of these layers are rounded to 0. In the first eight encoder layers it is 15 to 27%. ONNX Runtime gives almost the same scores as this second calculation, so the change comes from this kind of rounding and not from a fault in the file.
 
-The obvious next step is to leave these two layers in FP32. That was not done here: it would be a new variant, and it needs its own accuracy and speed measurements.
+**This explains the shift of the scores, not yet the 63 extra errors.** INT8 changed none of these 50 predictions. The obvious next step is to leave the two layers in FP32 and see whether the accuracy comes back. That would be a new variant with its own accuracy and speed measurements, and it was not done here.
 
 ## Which one to use
 
@@ -159,7 +159,7 @@ for name in ("onnx-fp32", "onnx-int8"):
 # onnx-int8 ['World', 'Sci/Tech']
 ```
 
-The first answer of INT8 is wrong. This sentence was made up for the example, and its result led to the analysis [above](#where-the-loss-comes-from).
+The first answer of INT8 is wrong. This sentence was made up for the example, and its result led to the analysis [above](#where-the-change-in-the-scores-comes-from).
 
 The PyTorch model takes the same weights:
 
@@ -184,19 +184,28 @@ pip install -c constraints.txt -e ".[data,onnx,reference,bench,test]"    # the v
 pytest                   # no downloads
 pytest tests/external    # real checkpoints, about 460 MB
 
-for backend in pytorch onnx-fp32 onnx-int8 onnx-int8-linear; do
-  python -m bert_pytorch.evaluate --backend $backend --out docs/results/ag_news
-done
-
-python -m benchmarks.run --out docs/results/m2        # Mac only: mains power, other programs closed; continues if interrupted
-python -m benchmarks.memory --out docs/results/m2
-for name in tokenization reference padding; do python -m benchmarks.extras $name --out docs/results/m2; done
-python -m bert_pytorch.models --inspect docs/results/onnx/operators.json
-python -m benchmarks.int8_error --out docs/results/onnx
-python -m benchmarks.report --changes                 # tables and figures from the raw data
 ```
 
-`benchmarks.run` continues existing results. To measure from the start, give it an empty folder.
+To measure everything on your own Mac, after `python -m bert_pytorch.models`:
+
+```bash
+OUT=artifacts/my-mac    # ignored by Git; the published results stay untouched
+mkdir -p $OUT/correctness
+BERT_PARITY_REPORT=$OUT/correctness/checkpoint_parity.json pytest tests/external
+for backend in pytorch onnx-fp32 onnx-int8 onnx-int8-linear; do
+  python -m bert_pytorch.evaluate --backend $backend --out $OUT/ag_news
+done
+python -m bert_pytorch.models --inspect $OUT/onnx/operators.json
+python -m benchmarks.int8_error --out $OUT/onnx
+
+python -m benchmarks.run --out $OUT/m2       # mains power, other programs closed
+python -m benchmarks.memory --out $OUT/m2
+for name in tokenization reference padding; do python -m benchmarks.extras $name --out $OUT/m2; done
+
+python -m benchmarks.report --results $OUT --changes    # writes tables.md and the figures there
+```
+
+If `benchmarks.run` is interrupted, the same command continues it. It refuses a folder whose results come from other code, another machine or other versions.
 
 ## Training code
 
@@ -217,6 +226,8 @@ tools/              runs the original code to document its defects
 ## Limits
 
 - **One laptop, one model, one dataset.** Other processors have other kernels, and the order of the three variants can change. No server CPU, phone or accelerator was tested.
+- **One kind of INT8.** This is ONNX Runtime's dynamic quantization with one scale per matrix. Static quantization, one scale per channel, INT8 in PyTorch and Core ML were not tested and may be faster or more accurate.
+- **Not the same hardware path.** Four threads were requested for every variant, but Apple's Accelerate library may ignore this and may use other units of the chip than ONNX Runtime does.
 - **INT8 predictions can depend on neighbours.** The input range is taken from the whole batch. With batches of 8, 6 to 8 of 504 predictions differed from those for single texts. The accuracy above is for single texts.
 - **INT8 was not tuned.** Its settings were chosen before any accuracy was measured. The checkpoint was trained on all training texts, so no clean data was left to compare settings with.
 - **The checkpoint is a recent upload by a single account.** Its author reports 7,200 correct answers; this project counted 7,203 with its own code.

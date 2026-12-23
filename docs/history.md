@@ -1,6 +1,6 @@
 # Results of the original notebook
 
-These numbers were reported by the first version of this repository, commit [`5d7865a`](https://github.com/eunsolch/BERT-pytorch/tree/5d7865aa90d47ddb7c137efb5e2b64028ba9e005). They are real outputs of [its notebook](https://github.com/eunsolch/BERT-pytorch/blob/5d7865aa90d47ddb7c137efb5e2b64028ba9e005/bert.ipynb). **They are not results of the current code and are not used anywhere else in this project.**
+These numbers were reported by the first version of this repository, commit [`5d7865a`](https://github.com/eunsolch/BERT-pytorch/tree/5d7865aa90d47ddb7c137efb5e2b64028ba9e005). They are real outputs of [its notebook](https://github.com/eunsolch/BERT-pytorch/blob/5d7865aa90d47ddb7c137efb5e2b64028ba9e005/bert.ipynb). **They are not results of the current code and are not compared with its results anywhere.**
 
 One run on Google Colab with an A100, without a fixed seed. No weights or library versions were saved, and the only log is the output kept in the notebook, so it cannot be repeated exactly.
 
