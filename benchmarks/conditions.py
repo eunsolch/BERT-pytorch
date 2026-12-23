@@ -100,14 +100,15 @@ def environment() -> dict:
     """Machine and software, from a fixed list of facts."""
     facts = {"system": f"{platform.system()} {platform.machine()}", "python": platform.python_version()}
     if sys.platform == "darwin":
-        sysctl = {name: _output("sysctl", "-n", name).strip() for name in (
-            "machdep.cpu.brand_string", "hw.model", "hw.memsize", "hw.perflevel0.physicalcpu", "hw.perflevel1.physicalcpu"
-        )}
-        facts |= {
-            "processor": sysctl["machdep.cpu.brand_string"], "model": sysctl["hw.model"],
-            "memory_gb": round(int(sysctl["hw.memsize"]) / 2**30), "macos": platform.mac_ver()[0],
-            "performance_cores": int(sysctl["hw.perflevel0.physicalcpu"]), "efficiency_cores": int(sysctl["hw.perflevel1.physicalcpu"]),
-        }
+        for name, key in (
+            ("processor", "machdep.cpu.brand_string"), ("model", "hw.model"), ("memory_gb", "hw.memsize"),
+            ("performance_cores", "hw.perflevel0.physicalcpu"), ("efficiency_cores", "hw.perflevel1.physicalcpu"),
+        ):
+            if value := _output("sysctl", "-n", key).strip():  # a virtual Mac does not report all of these
+                facts[name] = int(value) if value.isdigit() else value
+        facts["macos"] = platform.mac_ver()[0]
+        if "memory_gb" in facts:
+            facts["memory_gb"] = round(facts["memory_gb"] / 2**30)
     else:
         facts |= {"processor": platform.processor(), "memory_gb": round(os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") / 2**30)}
     packages = {}

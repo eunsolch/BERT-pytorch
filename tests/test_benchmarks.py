@@ -6,7 +6,7 @@ import sys
 import numpy as np
 import pytest
 
-from benchmarks import run, stats
+from benchmarks import conditions, run, stats
 from benchmarks.conditions import Conditions, environment, problems
 
 GOOD = Conditions(mains=True, low_power=False, thermal=0, performance_share=0.99)
@@ -87,6 +87,16 @@ def test_environment_record_holds_no_personal_data():
     text = json.dumps(environment())
     assert getpass.getuser() not in text and platform.node() not in text and "/Users/" not in text
     assert {"processor", "memory_gb", "python", "packages"} <= set(environment())
+
+
+def test_facts_that_a_machine_does_not_report_are_left_out(monkeypatch):
+    """A virtual Mac has no performance and efficiency cores."""
+    known = {"machdep.cpu.brand_string": "Apple M1 (Virtual)", "hw.memsize": "7516192768"}
+    monkeypatch.setattr(conditions, "_output", lambda *command: known.get(command[-1], ""))
+    monkeypatch.setattr(conditions.sys, "platform", "darwin")
+    facts = environment()
+    assert facts["processor"] == "Apple M1 (Virtual)" and facts["memory_gb"] == 7
+    assert "efficiency_cores" not in facts and "model" not in facts
 
 
 @pytest.mark.skipif(sys.platform != "darwin", reason="reads macOS counters")
