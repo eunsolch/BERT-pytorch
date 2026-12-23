@@ -16,6 +16,8 @@ from bert_pytorch.models import load_classifier
 
 from .conditions import footprint_mb, read_conditions
 
+LONGEST_PAUSE = 20.0  # seconds
+
 
 def batch_from(ids: np.ndarray):
     return ids, np.zeros_like(ids), np.ones_like(ids)
@@ -25,7 +27,7 @@ def latency(classify, inputs, cells, warmup: int, samples: int) -> list[dict]:
     rows = []
     gc.disable()
     for name in cells:
-        batch = batch_from(inputs[name])
+        batch, begin = batch_from(inputs[name]), time.perf_counter_ns()
         for _ in range(warmup):
             classify(*batch)
         times = []
@@ -35,6 +37,8 @@ def latency(classify, inputs, cells, warmup: int, samples: int) -> list[dict]:
             times.append((time.perf_counter_ns() - start) / 1e6)
         rows.append({"batch": batch[0].shape[0], "length": batch[0].shape[1], "samples_ms": times})
         gc.collect()
+        # Rest as long as the cell took, so that the slowest variant is not also the hottest one.
+        time.sleep(min((time.perf_counter_ns() - begin) / 1e9, LONGEST_PAUSE))
     gc.enable()
     return rows
 

@@ -125,7 +125,7 @@ def main(argv=None) -> None:
                     continue
                 for attempt in range(1, ATTEMPTS + 1):
                     rest(REST_SECONDS)
-                    before = read_conditions()
+                    before, load = read_conditions(), round(os.getloadavg()[0], 2)
                     block = start_worker("latency", variant, inputs, [name_of(*c) for c in cells_of(number)])
                     after = Conditions(**block["conditions"])
                     found = problems(after) or problems(after._replace(mains=before.mains, low_power=before.low_power, thermal=before.thermal))
@@ -134,7 +134,7 @@ def main(argv=None) -> None:
                         for row in block["rows"]:
                             f.write(json.dumps({
                                 "variant": variant, "round": number, "position": position, "attempt": attempt,
-                                "accepted": accepted, "problems": found, "conditions": after._asdict(), **row,
+                                "accepted": accepted, "problems": found, "conditions": after._asdict(), "load_before": load, **row,
                             }) + "\n")
                     print(f"round {number + 1} {variant}: {'accepted' if accepted else 'rejected, ' + ', '.join(found)}", flush=True)
                     if accepted:

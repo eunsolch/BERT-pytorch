@@ -33,9 +33,12 @@ The INT8 settings were chosen before any accuracy was measured and are not tuned
 - **Order:** six rounds. Each round runs the three variants in a different one of their six possible orders. Every variant starts as a fresh process in every round, runs each cell 5 times without timing and then 10 times with timing. That gives 60 samples per cell. The order of the cells changes per round and is the same for all variants in a round.
 - **Threads:** 4 for every variant, set explicitly. Apple's library may ignore this setting.
 - **Conditions:** mains power, low-power mode off, at least 20 seconds of rest and a normal thermal state before each block. This Mac has no fan.
+- **Pauses:** after each cell, a block rests as long as the cell took, at most 20 seconds.
 - **Rejected blocks:** a block is repeated only if the Mac was not on mains power, if low-power mode was on, if the thermal state reached "serious" (level 2), or if the process spent less than 90% of its CPU time on performance cores. The measured speed plays no part. The number of rejected blocks is published.
 - **Reported:** median, 95th percentile and interquartile range of the 60 samples, sequences and tokens per second, and the ratio of medians in each round.
 - **"Faster" is only written** if the ratio is above 1 in all six rounds.
+
+**Change after a trial.** One trial round was run on battery with other programs open, and its numbers were discarded. It showed that the long ONNX Runtime FP32 block heated the Mac to the thermal state "serious". The pauses between cells were added for that reason, for all variants alike. No limit was changed.
 
 ## Memory
 

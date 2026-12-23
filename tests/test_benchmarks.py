@@ -120,3 +120,20 @@ def test_batches_cover_every_text_once():
         groups = batches(texts, strategy)
         assert sorted(i for g in groups for i in g) == list(range(11)) and [len(g) for g in groups] == [8, 3]
     assert max(len(texts[i][0]) for i in batches(texts, "sorted by length")[0]) == 7
+
+
+def test_a_cell_is_followed_by_a_pause_as_long_as_it_took(monkeypatch):
+    """Otherwise the slowest variant heats a Mac without a fan the most, and is slowed down by it."""
+    from benchmarks import worker
+
+    clock, slept = [0], []
+    monkeypatch.setattr(worker.time, "perf_counter_ns", lambda: clock[0])
+    monkeypatch.setattr(worker.time, "sleep", slept.append)
+
+    def classify(ids, segments, mask):
+        clock[0] += ids.shape[0] * 10**9  # one second per row
+
+    inputs = {"1x4": np.zeros((1, 4), int), "8x4": np.zeros((8, 4), int)}
+    rows = worker.latency(classify, inputs, ["1x4", "8x4"], warmup=2, samples=3)
+    assert [r["samples_ms"] for r in rows] == [[1000.0] * 3, [8000.0] * 3]
+    assert slept == [5.0, worker.LONGEST_PAUSE]
