@@ -1,0 +1,79 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PIP_DISABLE_PIP_VERSION_CHECK: "1"
+  ORT_DISABLE_TELEMETRY: "1"
+  USE_HUB_KERNELS: "0"
+  HF_HUB_OFFLINE: "1" # no test here may download a model or a dataset
+
+jobs:
+  core:
+    # PyTorch only. Tests for ONNX, Hugging Face and text input are skipped here, with a reason.
+    name: Core install (Python ${{ matrix.python }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.13"]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install
+        run: |
+          pip install --index-url https://download.pytorch.org/whl/cpu torch==2.16.0
+          pip install ".[test]"
+      - name: Use the installed package outside the repository
+        working-directory: ${{ runner.temp }}
+        run: |
+          python - <<'PY'
+          import sys
+          import bert_pytorch
+          assert "torch" not in sys.modules, "importing the package must stay cheap"
+          import torch
+          from bert_pytorch.config import BertConfig
+          from bert_pytorch.model import BertForSequenceClassification
+          model = BertForSequenceClassification(BertConfig.tiny()).eval()
+          print(model(torch.tensor([[1, 5, 6, 2]])).shape)
+          assert not {"onnxruntime", "transformers", "tokenizers"} & set(sys.modules)
+          PY
+          python -m bert_pytorch.training
+      - name: Test
+        run: python -m pytest -q
+
+  full:
+    name: All extras (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest] # macos-latest is Apple Silicon
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: Install the versions the results were made with
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then pip install --index-url https://download.pytorch.org/whl/cpu torch==2.16.0; fi
+          pip install -c constraints.txt -e ".[data,onnx,reference,bench,test]" ruff
+      - name: Nothing may be skipped for a missing package
+        run: python -c "import matplotlib, onnx, onnxruntime, onnxscript, pyarrow, tokenizers, transformers"
+      - name: Lint
+        run: ruff check
+      - name: Test, including parity with Hugging Face, ONNX export and INT8
+        run: python -m pytest -q
