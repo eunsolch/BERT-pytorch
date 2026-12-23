@@ -1,0 +1,300 @@
+{
+  "commit": "955137a4733f73a1ade8e81bf8003e7172c0c931",
+  "environment": {
+    "system": "Darwin arm64",
+    "python": "3.13.7",
+    "processor": "Apple M2",
+    "model": "Mac14,2",
+    "memory_gb": 8,
+    "performance_cores": 4,
+    "efficiency_cores": 4,
+    "macos": "27.3.1",
+    "packages": {
+      "torch": "2.16.0",
+      "onnxruntime": "1.32.0",
+      "onnx": "1.23.2",
+      "onnxscript": "0.6.2",
+      "numpy": "2.5.5",
+      "transformers": "5.27.1",
+      "tokenizers": "0.23.3"
+    }
+  },
+  "model_files_sha256": {
+    "pytorch": "3d7abc44679d5454e48f72f819d641aa8ec1613090f0bbe8aa4ab44d20501169",
+    "onnx-fp32": "552128bf40fa020b7a4ceda4b36e63caa7711d5967ba47a7a0d7505f7f2919e1",
+    "onnx-int8": "f9b941a43b0dd240cef1f512856f2df54aab3fc8def4fa724a1d4df20766507d",
+    "onnx-int8-mixed": "2e03325d31168b68e6aa17b5b3ac02407ffee85b2c3297b0959fbae792c73157"
+  },
+  "file_bytes": {
+    "pytorch": 437964800,
+    "onnx-fp32": 438036365,
+    "onnx-int8": 109953222,
+    "onnx-int8-mixed": 124107839
+  },
+  "runs": [
+    {
+      "variant": "pytorch",
+      "cell": "1x128",
+      "repeat": 0,
+      "before_loading_mb": 20.922872,
+      "after_loading_mb": 610.059536,
+      "loading_peak_mb": 610.240096,
+      "after_inference_mb": 620.938536,
+      "peak_mb": 620.938536,
+      "torch_imported": true
+    },
+    {
+      "variant": "onnx-fp32",
+      "cell": "1x128",
+      "repeat": 0,
+      "before_loading_mb": 20.939256,
+      "after_loading_mb": 630.572184,
+      "loading_peak_mb": 630.572184,
+      "after_inference_mb": 635.258008,
+      "peak_mb": 635.258008,
+      "torch_imported": false
+    },
+    {
+      "variant": "onnx-int8",
+      "cell": "1x128",
+      "repeat": 0,
+      "before_loading_mb": 20.87372,
+      "after_loading_mb": 175.751888,
+      "loading_peak_mb": 175.751888,
+      "after_inference_mb": 188.515048,
+      "peak_mb": 188.515048,
+      "torch_imported": false
+    },
+    {
+      "variant": "onnx-int8-mixed",
+      "cell": "1x128",
+      "repeat": 0,
+      "before_loading_mb": 20.95564,
+      "after_loading_mb": 199.852776,
+      "loading_peak_mb": 199.852776,
+      "after_inference_mb": 204.997352,
+      "peak_mb": 204.997352,
+      "torch_imported": false
+    },
+    {
+      "variant": "pytorch",
+      "cell": "8x128",
+      "repeat": 0,
+      "before_loading_mb": 21.070328,
+      "after_loading_mb": 610.223328,
+      "loading_peak_mb": 610.420296,
+      "after_inference_mb": 703.382848,
+      "peak_mb": 703.382848,
+      "torch_imported": true
+    },
+    {
+      "variant": "onnx-fp32",
+      "cell": "8x128",
+      "repeat": 0,
+      "before_loading_mb": 21.053944,
+      "after_loading_mb": 630.654104,
+      "loading_peak_mb": 630.654104,
+      "after_inference_mb": 656.67192,
+      "peak_mb": 656.67192,
+      "torch_imported": false
+    },
+    {
+      "variant": "onnx-int8",
+      "cell": "8x128",
+      "repeat": 0,
+      "before_loading_mb": 21.021176,
+      "after_loading_mb": 176.259792,
+      "loading_peak_mb": 176.259792,
+      "after_inference_mb": 276.349768,
+      "peak_mb": 276.349768,
+      "torch_imported": false
+    },
+    {
+      "variant": "onnx-int8-mixed",
+      "cell": "8x128",
+      "repeat": 0,
+      "before_loading_mb": 21.135864,
+      "after_loading_mb": 200.000256,
+      "loading_peak_mb": 200.000256,
+      "after_inference_mb": 293.749576,
+      "peak_mb": 293.749576,
+      "torch_imported": false
+    },
+    {
+      "variant": "pytorch",
+      "cell": "1x128",
+      "repeat": 1,
+      "before_loading_mb": 21.070328,
+      "after_loading_mb": 610.27248,
+      "loading_peak_mb": 610.45304,
+      "after_inference_mb": 621.151456,
+      "peak_mb": 621.151456,
+      "torch_imported": true
+    },
+    {
+      "variant": "onnx-fp32",
+      "cell": "1x128",
+      "repeat": 1,
+      "before_loading_mb": 20.857336,
+      "after_loading_mb": 630.80156,
+      "loading_peak_mb": 630.80156,
+      "after_inference_mb": 635.520152,
+      "peak_mb": 635.520152,
+      "torch_imported": false
+    },
+    {
+      "variant": "onnx-int8",
+      "cell": "1x128",
+      "repeat": 1,
+      "before_loading_mb": 20.972024,
+      "after_loading_mb": 176.325328,
+      "loading_peak_mb": 176.325328,
+      "after_inference_mb": 189.006568,
+      "peak_mb": 189.006568,
+      "torch_imported": false
+    },
+    {
+      "variant": "onnx-int8-mixed",
+      "cell": "1x128",
+      "repeat": 1,
+      "before_loading_mb": 21.021176,
+      "after_loading_mb": 199.983848,
+      "loading_peak_mb": 199.983848,
+      "after_inference_mb": 205.128424,
+      "peak_mb": 205.128424,
+      "torch_imported": false
+    },
+    {
+      "variant": "pytorch",
+      "cell": "8x128",
+      "repeat": 1,
+      "before_loading_mb": 21.135864,
+      "after_loading_mb": 610.043104,
+      "loading_peak_mb": 610.240072,
+      "after_inference_mb": 703.104296,
+      "peak_mb": 703.104296,
+      "torch_imported": true
+    },
+    {
+      "variant": "onnx-fp32",
+      "cell": "8x128",
+      "repeat": 1,
+      "before_loading_mb": 20.87372,
+      "after_loading_mb": 630.736024,
+      "loading_peak_mb": 630.736024,
+      "after_inference_mb": 656.704688,
+      "peak_mb": 656.704688,
+      "torch_imported": false
+    },
+    {
+      "variant": "onnx-int8",
+      "cell": "8x128",
+      "repeat": 1,
+      "before_loading_mb": 20.972024,
+      "after_loading_mb": 176.325328,
+      "loading_peak_mb": 176.325328,
+      "after_inference_mb": 276.349768,
+      "peak_mb": 276.349768,
+      "torch_imported": false
+    },
+    {
+      "variant": "onnx-int8-mixed",
+      "cell": "8x128",
+      "repeat": 1,
+      "before_loading_mb": 20.95564,
+      "after_loading_mb": 199.492328,
+      "loading_peak_mb": 199.492328,
+      "after_inference_mb": 293.241672,
+      "peak_mb": 293.241672,
+      "torch_imported": false
+    },
+    {
+      "variant": "pytorch",
+      "cell": "1x128",
+      "repeat": 2,
+      "before_loading_mb": 21.086712,
+      "after_loading_mb": 610.32168,
+      "loading_peak_mb": 610.50224,
+      "after_inference_mb": 621.249832,
+      "peak_mb": 621.249832,
+      "torch_imported": true
+    },
+    {
+      "variant": "onnx-fp32",
+      "cell": "1x128",
+      "repeat": 2,
+      "before_loading_mb": 20.988408,
+      "after_loading_mb": 630.703256,
+      "loading_peak_mb": 630.703256,
+      "after_inference_mb": 635.405464,
+      "peak_mb": 635.405464,
+      "torch_imported": false
+    },
+    {
+      "variant": "onnx-int8",
+      "cell": "1x128",
+      "repeat": 2,
+      "before_loading_mb": 20.988408,
+      "after_loading_mb": 176.472784,
+      "loading_peak_mb": 176.472784,
+      "after_inference_mb": 189.154024,
+      "peak_mb": 189.154024,
+      "torch_imported": false
+    },
+    {
+      "variant": "onnx-int8-mixed",
+      "cell": "1x128",
+      "repeat": 2,
+      "before_loading_mb": 20.87372,
+      "after_loading_mb": 199.885544,
+      "loading_peak_mb": 199.885544,
+      "after_inference_mb": 204.997352,
+      "peak_mb": 204.997352,
+      "torch_imported": false
+    },
+    {
+      "variant": "pytorch",
+      "cell": "8x128",
+      "repeat": 2,
+      "before_loading_mb": 21.086712,
+      "after_loading_mb": 610.239736,
+      "loading_peak_mb": 610.420296,
+      "after_inference_mb": 703.415616,
+      "peak_mb": 703.415616,
+      "torch_imported": true
+    },
+    {
+      "variant": "onnx-fp32",
+      "cell": "8x128",
+      "repeat": 2,
+      "before_loading_mb": 20.87372,
+      "after_loading_mb": 630.080664,
+      "loading_peak_mb": 630.080664,
+      "after_inference_mb": 655.983792,
+      "peak_mb": 655.983792,
+      "torch_imported": false
+    },
+    {
+      "variant": "onnx-int8",
+      "cell": "8x128",
+      "repeat": 2,
+      "before_loading_mb": 20.972024,
+      "after_loading_mb": 176.521936,
+      "loading_peak_mb": 176.521936,
+      "after_inference_mb": 276.546376,
+      "peak_mb": 276.546376,
+      "torch_imported": false
+    },
+    {
+      "variant": "onnx-int8-mixed",
+      "cell": "8x128",
+      "repeat": 2,
+      "before_loading_mb": 20.939256,
+      "after_loading_mb": 200.000232,
+      "loading_peak_mb": 200.000232,
+      "after_inference_mb": 293.782344,
+      "peak_mb": 293.782344,
+      "torch_imported": false
+    }
+  ]
+}
