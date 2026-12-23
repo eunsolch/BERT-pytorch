@@ -1,4 +1,6 @@
 """Export and quantization, on a tiny random model. Speed and accuracy are measured elsewhere."""
+import platform
+
 import numpy as np
 import pytest
 import torch
@@ -7,6 +9,8 @@ onnx = pytest.importorskip("onnx", reason='needs the "onnx" extra')
 pytest.importorskip("onnxscript", reason='needs the "onnx" extra')
 pytest.importorskip("onnxruntime", reason='needs the "onnx" extra')
 
+from benchmarks.int8_error import linear_layers as linear_names  # noqa: E402
+from benchmarks.int8_error import rounded  # noqa: E402
 from bert_pytorch.config import BertConfig  # noqa: E402
 from bert_pytorch.export import export_onnx  # noqa: E402
 from bert_pytorch.model import BertForSequenceClassification  # noqa: E402
@@ -151,22 +155,67 @@ def test_both_backends_refuse_the_same_inputs(files, kind):
             run(*batch)
 
 
+def rounded_with_16_bit_sums(model, *, weights=True, inputs=None, keep_float=(), **options):
+    """``rounded``, calculated like x86 processors without VNNI: the sum of two neighbouring products is cut off at 16 bits.
+
+    ONNX Runtime documents this: https://onnxruntime.ai/docs/performance/model-optimizations/quantization.html
+    """
+    if not weights:  # no integer product, so nothing is cut off
+        return rounded(model, weights=False, inputs=inputs, keep_float=keep_float, **options)
+
+    def product(layer, args, _):
+        x, weight_step = args[0], layer.weight.abs().max() / 127
+        low, high = x.min().clamp(max=0), x.max().clamp(min=0)
+        step = (high - low) / 255
+        zero = torch.round(-low / step)
+        x, w = torch.clamp(torch.round(x / step) + zero, 0, 255), torch.round(layer.weight / weight_step)
+        pairs = (x.unsqueeze(-2) * w).unflatten(-1, (-1, 2)).sum(-1).clamp(-(2**15), 2**15 - 1)
+        return (pairs.sum(-1) - zero * w.sum(-1)) * step * weight_step + layer.bias
+
+    result = rounded(model, inputs=[], keep_float=keep_float, **options)
+    for name in set(linear_names(model) if inputs is None else inputs) - set(keep_float):
+        result.get_submodule(name).register_forward_hook(product)
+    return result
+
+
+INT8_BATCHES = [numpy_batch(1, 16, seed=seed) for seed in range(20)]
+
+
+def logits(classify):
+    if isinstance(classify, torch.nn.Module):
+        classify = TorchClassifier(classify, threads=1)
+    return np.concatenate([classify(*b) for b in INT8_BATCHES])
+
+
+def calculation_behind(theirs, model, **options):
+    """The exact calculation, or on x86 only, the one with 16-bit sums: whichever gives these logits. Also the limit.
+
+    The limit is a fifth of what exact rounding changes. Cut-off sums change more, but that must not loosen it.
+    """
+    limit = 0.2 * np.abs(logits(rounded(model, **options)) - logits(model)).mean()
+    known = [rounded, rounded_with_16_bit_sums] if platform.machine() in {"x86_64", "AMD64"} else [rounded]
+    distances = {calculate: np.abs(theirs - logits(calculate(model, **options))).mean() for calculate in known}
+    found = min(distances, key=distances.get)
+    assert distances[found] < limit
+    return found, limit
+
+
 def test_int8_logits_are_what_8_bit_rounding_gives(files):
     """A second calculation in PyTorch. A wrong scale or a layer that is rounded differently would show up."""
-    from benchmarks.int8_error import linear_layers, rounded
-
     model, folder = files
-    classify = OnnxClassifier(folder / "int8.onnx", threads=1)
-    batches = [numpy_batch(1, 16, seed=seed) for seed in range(20)]
+    theirs = logits(OnnxClassifier(folder / "int8.onnx", threads=1))
+    calculate, limit = calculation_behind(theirs, model)
+    for different in ({"weights": False}, {"inputs": linear_names(model)[:-3]}, {"embeddings": False}):
+        assert np.abs(theirs - logits(calculate(model, **different))).mean() > limit
 
-    def logits(m):
-        return np.concatenate([TorchClassifier(m, threads=1)(*b) for b in batches])
 
-    theirs = np.concatenate([classify(*b) for b in batches])
-    error = np.abs(theirs - logits(model)).mean()
-    assert np.abs(theirs - logits(rounded(model))).mean() < 0.2 * error
-    for different in (rounded(model, weights=False), rounded(model, inputs=linear_layers(model)[:-3]), rounded(model, embeddings=False)):
-        assert np.abs(theirs - logits(different)).mean() > 0.2 * error
+def test_16_bit_sums_give_what_an_older_x86_processor_returned(files):
+    """Recorded in a CI run on Linux on 23 December 2026, where ONNX Runtime missed the exact calculation by this much."""
+    model = files[0]
+    difference = np.abs(logits(rounded_with_16_bit_sums(model)) - logits(rounded(model)))
+    assert difference.mean() == pytest.approx(0.018892, abs=1e-5)
+    recorded = [[0, 0.087918, 0], [0.000418, 0.026936, 0.001208], [0.001734, 0.119458, 0.002010], [0.000312, 0.050802, 0.002518]]
+    assert difference[[0, 1, -2, -1]] == pytest.approx(np.array(recorded), abs=1e-5)
 
 
 # --- Single layers left in float32 ----------------------------------------------------------
@@ -247,16 +296,7 @@ def test_a_mixed_file_cannot_pass_as_plain_int8(files, mixed):
 
 
 def test_mixed_logits_are_what_8_bit_rounding_gives(files, mixed):
-    from benchmarks.int8_error import rounded
-
     model = files[0]
-    batches = [numpy_batch(1, 16, seed=seed) for seed in range(20)]
-    classify = OnnxClassifier(mixed, threads=1)
-
-    def logits(m):
-        return np.concatenate([TorchClassifier(m, threads=1)(*b) for b in batches])
-
-    theirs = np.concatenate([classify(*b) for b in batches])
-    error = np.abs(theirs - logits(model)).mean()
-    assert np.abs(theirs - logits(rounded(model, keep_float=KEPT))).mean() < 0.2 * error
-    assert np.abs(theirs - logits(rounded(model))).mean() > 0.2 * error
+    theirs = logits(OnnxClassifier(mixed, threads=1))
+    calculate, limit = calculation_behind(theirs, model, keep_float=KEPT)
+    assert np.abs(theirs - logits(calculate(model))).mean() > limit
