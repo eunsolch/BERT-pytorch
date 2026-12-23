@@ -149,3 +149,21 @@ def test_both_backends_refuse_the_same_inputs(files, kind):
     ):
         with pytest.raises(ValueError, match=message):
             run(*batch)
+
+
+def test_int8_logits_are_what_8_bit_rounding_gives(files):
+    """A second calculation in PyTorch. A wrong scale or a layer that is rounded differently would show up."""
+    from benchmarks.int8_error import linear_layers, rounded
+
+    model, folder = files
+    classify = OnnxClassifier(folder / "int8.onnx", threads=1)
+    batches = [numpy_batch(1, 16, seed=seed) for seed in range(20)]
+
+    def logits(m):
+        return np.concatenate([TorchClassifier(m, threads=1)(*b) for b in batches])
+
+    theirs = np.concatenate([classify(*b) for b in batches])
+    error = np.abs(theirs - logits(model)).mean()
+    assert np.abs(theirs - logits(rounded(model))).mean() < 0.2 * error
+    for different in (rounded(model, weights=False), rounded(model, inputs=linear_layers(model)[:-3]), rounded(model, embeddings=False)):
+        assert np.abs(theirs - logits(different)).mean() > 0.2 * error

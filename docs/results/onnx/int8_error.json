@@ -1,0 +1,109 @@
+{
+  "texts": 50,
+  "rows": "every 152th test text, without its label",
+  "model_file_sha256": "f9b941a43b0dd240cef1f512856f2df54aab3fc8def4fa724a1d4df20766507d",
+  "mean_absolute_logit": 2.9063,
+  "mean_absolute_difference_from_fp32": {
+    "ONNX Runtime INT8": 1.2355,
+    "this calculation, everything in 8 bits": 1.2331,
+    "only the weights of linear layers": 0.0676,
+    "only the embeddings": 0.0204,
+    "only the inputs of linear layers": 1.1618,
+    "only the inputs of two layers": 1.1591,
+    "everything except the inputs of these two": 0.0763
+  },
+  "the_two_layers": [
+    "bert.layers.9.ffn.linear2",
+    "bert.layers.10.ffn.linear2"
+  ],
+  "this_calculation_against_onnx_runtime": {
+    "mean_absolute_difference": 0.0823,
+    "same_class": 50
+  },
+  "inputs_of_the_second_feed_forward_layer": {
+    "bert.layers.0.ffn.linear2": {
+      "largest": 10.2551,
+      "median_step": 0.0356,
+      "median_of_99.9_percentile": 3.0419,
+      "median_share_rounded_to_zero": 0.2438,
+      "difference_if_only_these_are_rounded": 0.0053
+    },
+    "bert.layers.1.ffn.linear2": {
+      "largest": 7.9371,
+      "median_step": 0.0219,
+      "median_of_99.9_percentile": 2.3495,
+      "median_share_rounded_to_zero": 0.267,
+      "difference_if_only_these_are_rounded": 0.0037
+    },
+    "bert.layers.2.ffn.linear2": {
+      "largest": 6.6167,
+      "median_step": 0.0201,
+      "median_of_99.9_percentile": 2.2141,
+      "median_share_rounded_to_zero": 0.2386,
+      "difference_if_only_these_are_rounded": 0.0038
+    },
+    "bert.layers.3.ffn.linear2": {
+      "largest": 5.9183,
+      "median_step": 0.0187,
+      "median_of_99.9_percentile": 1.9871,
+      "median_share_rounded_to_zero": 0.2273,
+      "difference_if_only_these_are_rounded": 0.0033
+    },
+    "bert.layers.4.ffn.linear2": {
+      "largest": 6.8974,
+      "median_step": 0.0184,
+      "median_of_99.9_percentile": 1.9266,
+      "median_share_rounded_to_zero": 0.2063,
+      "difference_if_only_these_are_rounded": 0.0033
+    },
+    "bert.layers.5.ffn.linear2": {
+      "largest": 5.9946,
+      "median_step": 0.0175,
+      "median_of_99.9_percentile": 1.8211,
+      "median_share_rounded_to_zero": 0.2015,
+      "difference_if_only_these_are_rounded": 0.0029
+    },
+    "bert.layers.6.ffn.linear2": {
+      "largest": 7.753,
+      "median_step": 0.0174,
+      "median_of_99.9_percentile": 1.7759,
+      "median_share_rounded_to_zero": 0.1868,
+      "difference_if_only_these_are_rounded": 0.0029
+    },
+    "bert.layers.7.ffn.linear2": {
+      "largest": 6.1578,
+      "median_step": 0.0196,
+      "median_of_99.9_percentile": 1.8914,
+      "median_share_rounded_to_zero": 0.1514,
+      "difference_if_only_these_are_rounded": 0.0032
+    },
+    "bert.layers.8.ffn.linear2": {
+      "largest": 81.8103,
+      "median_step": 0.2204,
+      "median_of_99.9_percentile": 2.043,
+      "median_share_rounded_to_zero": 0.5435,
+      "difference_if_only_these_are_rounded": 0.0267
+    },
+    "bert.layers.9.ffn.linear2": {
+      "largest": 188.1044,
+      "median_step": 0.6131,
+      "median_of_99.9_percentile": 3.5988,
+      "median_share_rounded_to_zero": 0.9334,
+      "difference_if_only_these_are_rounded": 0.4349
+    },
+    "bert.layers.10.ffn.linear2": {
+      "largest": 341.5112,
+      "median_step": 0.9638,
+      "median_of_99.9_percentile": 3.8803,
+      "median_share_rounded_to_zero": 0.9332,
+      "difference_if_only_these_are_rounded": 0.3285
+    },
+    "bert.layers.11.ffn.linear2": {
+      "largest": 6.9321,
+      "median_step": 0.0191,
+      "median_of_99.9_percentile": 2.6041,
+      "median_share_rounded_to_zero": 0.0317,
+      "difference_if_only_these_are_rounded": 0.0035
+    }
+  }
+}
